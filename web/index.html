@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2f5d46"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>Huizenradar</title>
+<title>Zoekradar</title>
 <style>
 :root{--bg:#f4efe6;--card:#fffdf8;--ink:#1f2a24;--mute:#6b7469;--line:#e2dccd;--green:#2f5d46;--clay:#c4572f;--gold:#b88a2b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
@@ -33,6 +33,8 @@ input[type=number],select{width:100%;padding:7px 9px;border:1px solid var(--line
 .lab{display:inline-block;width:22px;text-align:center;border-radius:4px;color:#fff;font-weight:700;font-size:12px}
 .pager{display:flex;justify-content:center;gap:8px;margin:24px 0}.empty{padding:60px;text-align:center;color:var(--mute)}
 .chk{display:flex;gap:8px;align-items:center;cursor:pointer;min-height:40px}.chk input{width:20px;height:20px}.tag.down{background:#2e8b57}.was{font:400 13px system-ui;color:var(--mute)}.was s{color:#b8302f}
+.tabs{display:flex;gap:4px;background:#0003;border-radius:22px;padding:3px}.tabs a{color:#fff;text-decoration:none;padding:6px 16px;border-radius:18px;font-weight:600}.tabs a.on{background:#fff;color:var(--green)}
+@media(max-width:860px){.tabs{order:3}}
 #ftoggle,#fclose,#scrim{display:none}
 button,.chips label,.seg label{min-height:40px}input[type=number],select{min-height:40px;font-size:16px}
 @media(max-width:1100px){main{grid-template-columns:260px 1fr;gap:16px;padding:16px}.grid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}}
@@ -41,7 +43,8 @@ button,.chips label,.seg label{min-height:40px}input[type=number],select{min-hei
  header h1{font-size:21px}header input{order:5;width:100%;flex-basis:100%}header .sp{display:none}header h1{flex:1}
  #ftoggle{display:inline-block}
  main{grid-template-columns:1fr;padding:12px;gap:12px}
- aside{position:fixed;inset:0 auto 0 0;width:min(340px,88vw);max-height:none;z-index:20;border-radius:0 14px 14px 0;transform:translateX(-105%);transition:transform .2s;padding-bottom:90px}
+ aside{position:fixed;inset:0 auto 0 0;width:min(340px,88vw);height:100vh;height:100dvh;align-self:stretch;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;z-index:20;border-radius:0 14px 14px 0;transform:translateX(-105%);transition:transform .2s;padding-bottom:90px}
+ body.fopen{overflow:hidden}
  body.fopen aside{transform:none}
  #scrim{position:fixed;inset:0;background:#0006;z-index:15}body.fopen #scrim{display:block}
  #fclose{display:block;position:sticky;bottom:0;width:100%;margin-top:14px}
@@ -74,13 +77,13 @@ button,.chips label,.seg label{min-height:40px}input[type=number],select{min-hei
 #login .lt{font-weight:600;color:var(--mute)}#login .info{color:var(--green);font-size:14px}#login .lnk{display:flex;justify-content:space-between;gap:10px;font-size:14px}#login .lnk a{color:var(--green)}
 body.anon main,body.anon header,body.anon #modal{display:none!important}body.anon #login{display:flex}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script></head><body class="anon">
-<div id="login"><form id="lf"><h2>Huizen<span>radar</span></h2><div id="lt" class="lt">Inloggen</div>
+<div id="login"><form id="lf"><h2>Zoek<span>radar</span></h2><div id="lt" class="lt">Inloggen</div>
 <input id="em" type="email" placeholder="E-mail" autocomplete="username" required>
 <input id="pw" type="password" placeholder="Wachtwoord" autocomplete="current-password" required minlength="8">
 <input id="pw2" type="password" placeholder="Herhaal wachtwoord" autocomplete="new-password" minlength="8">
 <button id="lb">Inloggen</button><div class="err" id="err"></div><div class="info" id="info"></div>
 <div class="lnk"><a href="#" id="l-reg">Account aanmaken</a><a href="#" id="l-forgot">Wachtwoord vergeten?</a><a href="#" id="l-login">Terug naar inloggen</a></div></form></div>
-<header><h1>Huizen<span>radar</span></h1><input id="plaats" placeholder="Plaats, postcode of straat…"><div class="sp"></div>
+<header><h1>Zoek<span>radar</span></h1><nav class="tabs"><a class="on" href="./">Huizen</a><a href="auto.html">Auto's</a></nav><input id="plaats" placeholder="Plaats, postcode of straat…"><div class="sp"></div>
 <button class="ghost" id="ftoggle">☰ Filters</button><button class="ghost" id="fav">♥ Favorieten</button><button class="ghost" id="uit">Uitloggen</button></header>
 <div id="scrim"></div>
 <main>

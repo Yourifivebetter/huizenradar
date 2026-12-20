@@ -1,7 +1,8 @@
 import json, os, sys, time, threading
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
-import db, sources
+import db
+import cars, cars.search as car_search, sources
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 SORTS = {"prijs_op": "price IS NULL, price ASC", "prijs_af": "price IS NULL, price DESC",
@@ -94,8 +95,16 @@ class H(SimpleHTTPRequestHandler):
         if u.path == "/api/status": return self._json(sources.STATUS)
         if u.path == "/api/woning": return self._json(one((parse_qs(u.query).get("k") or [""])[0]))
         if u.path == "/api/facetten": return self._json(facets())
+        if u.path == "/api/auto/status": return self._json(cars.STATUS)
+        if u.path == "/api/auto/zoek": return self._json(car_search.search(parse_qs(u.query)))
+        if u.path == "/api/auto/facetten": return self._json(car_search.facets(parse_qs(u.query)))
+        if u.path == "/api/auto/auto": return self._json(car_search.one((parse_qs(u.query).get("id") or [""])[0]))
         return super().do_GET()
     def do_POST(self):
+        if urlparse(self.path).path == "/api/auto/ververs":
+            if not cars.STATUS["bezig"]:
+                cars.STATUS.update(bezig="start", aantal=0); threading.Thread(target=lambda: cars.refresh(), daemon=True).start()
+            return self._json({"gestart": True, **cars.STATUS})
         if urlparse(self.path).path == "/api/ververs":
             bron = (parse_qs(urlparse(self.path).query).get("bron") or [None])[0]
             return self._json({"gestart": sources.refresh_async(bron), **sources.STATUS})
@@ -104,6 +113,8 @@ class H(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     db.init()
     with db.conn() as c: empty = c.execute("SELECT COUNT(*) FROM listings").fetchone()[0] == 0
+    if "--auto" in sys.argv:
+        print(cars.refresh()); sys.exit(0)
     if "--ververs" in sys.argv:
         print(sources.refresh()); sys.exit(0)          # alleen ophalen en stoppen (geen webserver)
     elif empty: sources.refresh_async()

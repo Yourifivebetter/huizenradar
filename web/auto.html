@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2f5d46"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.svg"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Zoekradar – Auto's</title>
+<style>
+:root{--bg:#f4efe6;--card:#fffdf8;--ink:#1f2a24;--mute:#6b7469;--line:#e2dccd;--green:#2f5d46;--clay:#c4572f;--gold:#b88a2b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{background:var(--green);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:18px;position:sticky;top:0;z-index:5}
+header h1{font:600 24px Georgia,serif;margin:0;letter-spacing:.3px}header h1 span{color:#f0c27a}
+header .sp{flex:1}header input{padding:9px 14px;border-radius:20px;border:0;width:min(340px,40vw)}
+button{cursor:pointer;border:0;border-radius:8px;padding:8px 14px;background:var(--clay);color:#fff;font-weight:600}
+button.ghost{background:transparent;color:inherit;border:1px solid currentColor}
+main{display:grid;grid-template-columns:300px 1fr;gap:22px;padding:22px;max-width:1500px;margin:auto}
+aside{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;align-self:start;position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto}
+aside h3{font:600 12px system-ui;text-transform:uppercase;letter-spacing:1px;color:var(--mute);margin:18px 0 8px}aside h3:first-child{margin-top:0}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+input[type=number],select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg label{flex:1;text-align:center;padding:8px;cursor:pointer;background:#fff}
+.seg input{display:none}.seg input:checked+span{font-weight:700}.seg label:has(input:checked){background:var(--green);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{border:1px solid var(--line);border-radius:16px;padding:3px 11px;cursor:pointer;background:#fff;font-size:13px}
+.chips label:has(input:checked){background:var(--ink);color:#fff;border-color:var(--ink)}.chips input{display:none}
+.bar{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}.bar b{font:600 20px Georgia,serif}.bar .sp{flex:1}.bar small{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:.15s}
+.card:hover{transform:translateY(-3px);box-shadow:0 10px 24px #0001}
+.pic{height:150px;position:relative;display:flex;align-items:flex-end;padding:10px;color:#fff;font-size:12px}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.pic>*{position:relative}
+.tag{background:#0007;border-radius:6px;padding:2px 8px;margin-right:6px}.tag.new{background:var(--clay)}.fav{position:absolute!important;top:8px;right:10px;font-size:22px;background:none;padding:0;color:#fff;text-shadow:0 1px 4px #0008}
+.body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.price{font:700 22px Georgia,serif;color:var(--green)}.addr{font-weight:600}.sub{color:var(--mute);font-size:13px}
+.facts{display:flex;gap:12px;font-size:13px;flex-wrap:wrap}.facts span::before{margin-right:3px}
+.srcs{margin-top:auto;padding-top:8px;border-top:1px dashed var(--line);display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--mute)}
+.srcs a{color:var(--green);background:#e9f0ea;border-radius:6px;padding:2px 8px;text-decoration:none;font-weight:600}.srcs a.low{background:var(--gold);color:#fff}
+.lab{display:inline-block;width:22px;text-align:center;border-radius:4px;color:#fff;font-weight:700;font-size:12px}
+.pager{display:flex;justify-content:center;gap:8px;margin:24px 0}.empty{padding:60px;text-align:center;color:var(--mute)}
+.chk{display:flex;gap:8px;align-items:center;cursor:pointer;min-height:40px}.chk input{width:20px;height:20px}.tag.down{background:#2e8b57}.was{font:400 13px system-ui;color:var(--mute)}.was s{color:#b8302f}
+#ftoggle,#fclose,#scrim{display:none}
+button,.chips label,.seg label{min-height:40px}input[type=number],select{min-height:40px;font-size:16px}
+@media(max-width:1100px){main{grid-template-columns:260px 1fr;gap:16px;padding:16px}.grid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}}
+@media(max-width:860px){
+ header{flex-wrap:wrap;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top))}
+ header h1{font-size:21px}header input{order:5;width:100%;flex-basis:100%}header .sp{display:none}header h1{flex:1}
+ #ftoggle{display:inline-block}
+ main{grid-template-columns:1fr;padding:12px;gap:12px}
+ aside{position:fixed;inset:0 auto 0 0;width:min(340px,88vw);height:100vh;height:100dvh;align-self:stretch;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;z-index:20;border-radius:0 14px 14px 0;transform:translateX(-105%);transition:transform .2s;padding-bottom:90px}
+ body.fopen{overflow:hidden}
+ body.fopen aside{transform:none}
+ #scrim{position:fixed;inset:0;background:#0006;z-index:15}body.fopen #scrim{display:block}
+ #fclose{display:block;position:sticky;bottom:0;width:100%;margin-top:14px}
+ .grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+ .bar select{width:100%!important}.bar b{font-size:18px}
+ .card:hover{transform:none}
+}
+@media(max-width:480px){.grid{grid-template-columns:1fr}.pic{height:190px}header button{padding:8px 10px}#ververs{font-size:13px}.price{font-size:24px}}
+
+.card{cursor:pointer}
+#modal{position:fixed;inset:0;background:#000b;z-index:40;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
+#modal.on{display:flex}body.mopen{overflow:hidden}
+.mbox{background:var(--card);border-radius:16px;width:min(1000px,100%);position:relative;overflow:hidden}
+.mclose{position:absolute;top:10px;right:10px;z-index:3;width:42px;height:42px;border-radius:50%;background:#000a;font-size:20px;padding:0;min-height:0}
+.gal{background:#111;position:relative}.gal .main{height:min(56vh,520px);display:flex;align-items:center;justify-content:center;touch-action:pan-y}
+.gal .main img{max-width:100%;max-height:100%;object-fit:contain}.gal .ph{width:100%;height:100%}
+.gal .nav{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:60px;background:#0008;font-size:24px;padding:0;border-radius:8px}
+.gal .prev{left:8px}.gal .next{right:8px}.gal .cnt{position:absolute;left:12px;bottom:10px;background:#000a;color:#fff;border-radius:12px;padding:2px 10px;font-size:13px}
+.thumbs{display:flex;gap:6px;overflow-x:auto;padding:8px;background:#1b1b1b}.thumbs img{height:62px;width:92px;object-fit:cover;border-radius:6px;opacity:.55;cursor:pointer;flex:none}.thumbs img.on{opacity:1;outline:2px solid var(--gold)}
+.minfo{padding:20px 24px 28px;display:grid;gap:16px}.minfo .price{font-size:30px}.minfo h2{margin:0;font:600 22px Georgia,serif}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.kv div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px}.kv small{display:block;color:var(--mute);font-size:12px}
+.desc{white-space:pre-wrap;line-height:1.6}.dtab{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 22px;font-size:14px}.dtab div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:4px 0}.dtab span:first-child{color:var(--mute)}
+.mact{display:flex;flex-wrap:wrap;gap:10px}.mact a,.mact button{background:var(--green);color:#fff;text-decoration:none;border-radius:8px;padding:10px 16px;font-weight:600}.mact a.alt{background:var(--clay)}.mact button{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.meta{color:var(--mute);font-size:13px}
+@media(max-width:860px){#modal{padding:0}.mbox{border-radius:0;min-height:100%}.gal .main{height:42vh}.minfo{padding:16px}}
+.tabs{display:flex;gap:4px;background:#0003;border-radius:22px;padding:3px}.tabs a{color:#fff;text-decoration:none;padding:6px 16px;border-radius:18px;font-weight:600}.tabs a.on{background:#fff;color:var(--green)}
+.plab{color:#fff;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600}
+@media(max-width:860px){.tabs{order:3}}
+#login{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;align-items:center;justify-content:center;padding:20px}
+#login form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px;width:min(360px,100%);display:flex;flex-direction:column;gap:12px}
+#login h2{font:600 26px Georgia,serif;margin:0;color:var(--green)}#login h2 span{color:var(--gold)}
+#login input{padding:11px;border:1px solid var(--line);border-radius:8px;font-size:16px}#login .err{color:#b8302f;font-size:14px;min-height:18px}
+#login .lt{font-weight:600;color:var(--mute)}#login .info{color:var(--green);font-size:14px}#login .lnk{display:flex;justify-content:space-between;gap:10px;font-size:14px}#login .lnk a{color:var(--green)}
+body.anon main,body.anon header,body.anon #modal{display:none!important}body.anon #login{display:flex}
+</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script></head><body class="anon">
+<div id="login"><form id="lf"><h2>Zoek<span>radar</span></h2><div id="lt" class="lt">Inloggen</div>
+<input id="em" type="email" placeholder="E-mail" autocomplete="username" required>
+<input id="pw" type="password" placeholder="Wachtwoord" autocomplete="current-password" required minlength="8">
+<input id="pw2" type="password" placeholder="Herhaal wachtwoord" autocomplete="new-password" minlength="8">
+<button id="lb">Inloggen</button><div class="err" id="err"></div><div class="info" id="info"></div>
+<div class="lnk"><a href="#" id="l-reg">Account aanmaken</a><a href="#" id="l-forgot">Wachtwoord vergeten?</a><a href="#" id="l-login">Terug naar inloggen</a></div></form></div>
+
+<header><h1>Zoek<span>radar</span></h1><nav class="tabs"><a href="./">Huizen</a><a class="on" href="auto.html">Auto's</a></nav><input id="q" placeholder="Zoek merk, model, plaats…"><div class="sp"></div>
+<button class="ghost" id="ftoggle">☰ Filters</button><button class="ghost" id="fav">♥ Favorieten</button><button class="ghost" id="uit">Uitloggen</button></header>
+<div id="scrim"></div>
+<main>
+<aside id="f">
+ <h3>Merk</h3><select name="merk"><option value="">Alle merken</option></select>
+ <h3>Model</h3><select name="model"><option value="">Alle modellen</option></select>
+ <h3>Prijs (€)</h3><div class="row"><input type="number" name="prijs_min" placeholder="min"><input type="number" name="prijs_max" placeholder="max"></div>
+ <h3>Bouwjaar</h3><div class="row"><input type="number" name="jaar_min" placeholder="van"><input type="number" name="jaar_max" placeholder="tot"></div>
+ <h3>Kilometerstand (max)</h3><input type="number" name="km_max" placeholder="bijv. 100000">
+ <h3>Vermogen (min. pk)</h3><input type="number" name="pk_min" placeholder="bijv. 150">
+ <h3>Brandstof</h3><div class="chips" data-k="brandstof"></div>
+ <h3>Transmissie</h3><div class="chips" data-k="transmissie"></div>
+ <h3>Verkoper</h3><div class="chips" data-k="verkoper"></div>
+ <h3>Nieuw in laatste</h3><select name="dagen"><option value="">altijd</option><option value="1">24 uur</option><option value="3">3 dagen</option><option value="7">week</option><option value="30">maand</option></select>
+ <h3>Prijs</h3><label class="chk"><input type="checkbox" id="goed"> Alleen goede prijs</label><label class="chk"><input type="checkbox" id="verlaagd"> Alleen prijsverlaagd</label>
+ <p><button class="ghost" id="reset" style="color:var(--mute)">Wis filters</button></p>
+ <button id="fclose" type="button">Toon resultaten</button>
+</aside>
+<section><div class="bar"><b id="tot">…</b><small id="ontd"></small><div class="sp"></div>
+ <select name="sorteer" style="width:auto"><option value="nieuw">Nieuwste eerst</option><option value="prijs_op">Prijs laag → hoog</option><option value="prijs_af">Prijs hoog → laag</option><option value="km_op">Laagste kilometerstand</option><option value="jaar_af">Nieuwste bouwjaar</option><option value="jaar_op">Oudste bouwjaar</option><option value="pk_af">Meeste pk</option></select></div>
+ <div class="grid" id="grid"></div><div class="pager" id="pager"></div></section>
+</main>
+<div id="modal"></div>
+<script>
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const MULTI=['merk','model','brandstof','transmissie','verkoper','favs'];
+const obj=p=>{const o={};for(const [k,v] of p){MULTI.includes(k)?(o[k]=o[k]||[]).push(v):o[k]=v}return o};
+const $=s=>document.querySelector(s), eur=n=>n?'€ '+n.toLocaleString('nl-NL'):'Prijs op aanvraag', km=n=>n==null?'–':n.toLocaleString('nl-NL')+' km';
+const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const url=u=>/^https?:\/\//i.test(u||'')?esc(u):'#';
+const grad=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return `linear-gradient(135deg,hsl(${h} 35% 38%),hsl(${(h+50)%360} 40% 28%))`};
+const MPSZ={'250x188':'82','400x300':'83','720x540':'85'};
+const img=(b,s)=>!b?'':b.includes('$_#')?url(b.replace('#',MPSZ[s]||'83')):url(b+'/'+s+'.webp');
+const SRC={autoscout24:'AutoScout24',marktplaats:'Marktplaats'};
+const LAB={'great-price':['Top prijs','#2e8b57'],'good-price':['Goede prijs','#2e8b57'],'fair-price':['Redelijke prijs','#7a8a80'],'increased-price':['Hoge prijs','#c4572f'],'above-price':['Boven marktprijs','#b8302f']};
+let pagina=1, favs=new Set(JSON.parse(localStorage.carfavs||'[]')), onlyFav=false, ITEMS=[];
+async function apiZoek(p){const {data,error}=await sb.rpc('zoek_auto',{p:obj(p)});return error?{error:error.message}:data}
+async function apiFacetten(p){const {data}=await sb.rpc('facetten_auto',{p:obj(p)});return data||{}}
+async function apiAuto(i){const {data}=await sb.rpc('auto',{k:i.ext_id});return data||i}
+/*END API*/
+function params(){
+  const p=new URLSearchParams();
+  document.querySelectorAll('#f input[type=number],#f select,.bar select').forEach(e=>{if(e.value)p.set(e.name,e.value)});
+  document.querySelectorAll('.chips').forEach(c=>c.querySelectorAll('input:checked').forEach(i=>p.append(c.dataset.k,i.value)));
+  if($('#q').value.trim())p.set('q',$('#q').value.trim());
+  if($('#goed').checked)p.set('goed','1');if($('#verlaagd').checked)p.set('verlaagd','1');
+  if(onlyFav){if(!favs.size){p.append('favs','-')}[...favs].forEach(f=>p.append('favs',f))}
+  p.set('pagina',pagina);return p;
+}
+const down=i=>i.prev_price&&i.price&&i.prev_price>i.price;
+const fresh=i=>i.first_seen&&Date.now()/1000-i.first_seen<2*86400&&(+localStorage.carvisit||0)>0&&i.first_seen*1000>(+localStorage.carvisit||0);
+function card(i,n){
+  const lb=LAB[i.price_label];
+  return `<div class="card" data-n="${n}"><div class="pic" style="background:${grad(i.make+i.model)}">${i.image?`<img loading="lazy" src="${img(i.image,'400x300')}" alt="" onerror="this.remove()">`:''}
+   <button class="fav" data-k="${esc(i.ext_id)}">${favs.has(i.ext_id)?'♥':'♡'}</button>${fresh(i)?'<span class="tag new">Nieuw</span>':''}${down(i)?'<span class="tag down">▼ verlaagd</span>':''}${i.n_images?`<span class="tag">📷 ${i.n_images}</span>`:''}</div>
+   <div class="body"><div class="price">${eur(i.price)}${down(i)?` <span class="was"><s>${eur(i.prev_price)}</s></span>`:''}</div>
+   <div class="addr">${esc(i.make)} ${esc(i.model)}</div><div class="sub">${esc(i.variant||'')}</div>
+   <div class="facts"><span>📅 ${i.year||'–'}</span><span>🛣 ${km(i.mileage)}</span><span>⛽ ${esc(i.fuel||'–')}</span>${i.power_hp?`<span>⚡ ${i.power_hp} pk</span>`:''}<span>⚙ ${esc(i.transmission||'–')}</span></div>
+   <div class="srcs"><span>📍 ${esc(i.city||'')}${i.seller_type?' · '+esc(i.seller_type):''} · ${esc(SRC[i.source]||i.source)}</span>${lb?`<span class="plab" style="background:${lb[1]}">${lb[0]}</span>`:''}</div></div></div>`;
+}
+async function zoek(){
+  const r=await apiZoek(params());
+  if(r.error){$('#grid').innerHTML='<div class="empty">Fout: '+esc(r.error)+'</div>';return}
+  ITEMS=r.items;$('#tot').textContent=r.totaal.toLocaleString('nl-NL')+' auto\'s';
+  $('#ontd').textContent=r.laatst?'bijgewerkt '+new Date(r.laatst*1000).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+Object.entries(r.per_bron||{}).map(([k,v])=>(SRC[k]||k)+' '+v.toLocaleString('nl-NL')).join(' · '):'';
+  $('#grid').innerHTML=r.items.map(card).join('')||'<div class="empty">Geen auto\'s gevonden. Pas je filters aan.</div>';
+  const pages=Math.ceil(r.totaal/r.per);
+  $('#pager').innerHTML=pages>1?`<button class="ghost" data-p="${Math.max(1,pagina-1)}" ${pagina<=1?'disabled':''} style="color:var(--ink)">←</button><span style="align-self:center">Pagina ${pagina} van ${pages.toLocaleString('nl-NL')}</span><button class="ghost" data-p="${Math.min(pages,pagina+1)}" ${pagina>=pages?'disabled':''} style="color:var(--ink)">→</button>`:'';
+}
+let G={imgs:[],k:0};
+function showImg(k){G.k=(k+G.imgs.length)%G.imgs.length;const m=$('#modal .main');m.innerHTML=`<img src="${img(G.imgs[G.k],'720x540')}" alt="">`;
+  document.querySelectorAll('#modal .thumbs img').forEach((t,j)=>t.classList.toggle('on',j==G.k));const c=$('#modal .cnt');if(c)c.textContent=(G.k+1)+' / '+G.imgs.length}
+async function openModal(n){const i0=ITEMS[n];renderModal(i0);history.replaceState(null,'',location.pathname+location.search);const full=await apiAuto(i0);if(full&&$('#modal').classList.contains('on')&&full.ext_id===i0.ext_id)renderModal(full)}
+function renderModal(i){const imgs=i.images&&i.images.length?i.images:(i.image?[i.image]:[]);G={imgs,k:0};const lb=LAB[i.price_label];
+  const kv=[['Bouwjaar',i.year?(i.month?String(i.month).padStart(2,'0')+'/':'')+i.year:null],['Kilometerstand',i.mileage==null?null:km(i.mileage)],['Brandstof',i.fuel],['Transmissie',i.transmission],['Vermogen',i.power_hp?`${i.power_kw} kW (${i.power_hp} pk)`:null],['Motorinhoud',i.engine_cc?i.engine_cc.toLocaleString('nl-NL')+' cm³':null],['Verkoper',i.seller_name?esc(i.seller_name)+' ('+esc(i.seller_type||'')+')':i.seller_type],['Plaats',[i.zip,i.city].filter(Boolean).join(' ')]].filter(x=>x[1]);
+  const det=Object.entries(i.details||{});
+  $('#modal').innerHTML=`<div class="mbox"><button class="mclose" onclick="closeModal()">✕</button>
+   <div class="gal"><div class="main"></div>${imgs.length>1?'<button class="nav prev" onclick="showImg(G.k-1)">‹</button><button class="nav next" onclick="showImg(G.k+1)">›</button>':''}<span class="cnt"></span>
+   ${imgs.length>1?`<div class="thumbs">${imgs.map((u,j)=>`<img loading="lazy" src="${img(u,'250x188')}" onclick="showImg(${j})" alt="">`).join('')}</div>`:''}</div>
+   <div class="minfo"><div><div class="price">${eur(i.price)}${down(i)?` <span class="was"><s>${eur(i.prev_price)}</s></span>`:''}</div>${down(i)?`<div class="was">Prijs verlaagd met ${eur(i.prev_price-i.price)}${i.price_changed?', '+new Date(i.price_changed*1000).toLocaleDateString('nl-NL'):''}</div>`:''}${lb?`<div style="margin-top:6px"><span class="plab" style="background:${lb[1]}">${lb[0]}</span></div>`:''}</div>
+   <h2>${esc(i.make)} ${esc(i.model)}</h2><div class="sub">${esc(i.variant||'')}</div>
+   <div class="kv">${kv.map(([a,b])=>`<div><small>${a}</small>${typeof b==='string'&&b.includes('&amp;')?b:esc(b)}</div>`).join('')}</div>
+   ${det.length?`<div class="dtab">${det.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>`:''}
+   <div class="mact"><a href="${url(i.url)}" target="_blank" rel="noopener noreferrer" class="alt">Bekijk op ${esc(SRC[i.source]||i.source)} ↗</a>${i.city?`<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([i.zip,i.city].filter(Boolean).join(' ')+' Nederland')}">Op de kaart</a>`:''}
+   <button data-k="${esc(i.ext_id)}">${favs.has(i.ext_id)?'♥ Favoriet':'♡ Favoriet'}</button></div>
+   <div class="meta">Foto's en gegevens komen van ${esc(SRC[i.source]||i.source)}. Controleer altijd de details bij de verkoper.</div></div></div>`;
+  $('#modal').classList.add('on');document.body.classList.add('mopen');if(imgs.length)showImg(0)}
+function closeModal(){$('#modal').classList.remove('on');document.body.classList.remove('mopen')}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+document.addEventListener('keydown',e=>{if(!$('#modal').classList.contains('on'))return;if(e.key==='Escape')closeModal();if(e.key==='ArrowRight')showImg(G.k+1);if(e.key==='ArrowLeft')showImg(G.k-1)});
+let tx=null;document.addEventListener('touchstart',e=>{tx=e.target.closest('#modal .main')?e.touches[0].clientX:null},{passive:true});
+document.addEventListener('touchend',e=>{if(tx==null)return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>50)showImg(G.k+(d<0?1:-1));tx=null});
+document.addEventListener('click',e=>{
+  const fb=e.target.closest('button[data-k]');
+  if(fb){e.stopPropagation();const k=fb.dataset.k;favs.has(k)?favs.delete(k):favs.add(k);localStorage.carfavs=JSON.stringify([...favs]);fb.textContent=fb.closest('#modal')?(favs.has(k)?'♥ Favoriet':'♡ Favoriet'):(favs.has(k)?'♥':'♡');return}
+  const pb=e.target.closest('button[data-p]');if(pb){pagina=+pb.dataset.p;zoek();scrollTo(0,0);return}
+  const c=e.target.closest('.card');if(c)openModal(+c.dataset.n)});
+async function modellen(){const m=$('[name=merk]').value;const fx=await apiFacetten(m?new URLSearchParams({merk:m}):new URLSearchParams());
+  const sel=$('[name=model]'),cur=sel.value;sel.innerHTML='<option value="">Alle modellen</option>'+(fx.modellen||[]).map(v=>`<option>${esc(v)}</option>`).join('');if((fx.modellen||[]).includes(cur))sel.value=cur}
+async function init(){
+  const fx=await apiFacetten(new URLSearchParams());
+  $('[name=merk]').innerHTML='<option value="">Alle merken</option>'+(fx.merken||[]).map(m=>`<option value="${esc(m.naam)}">${esc(m.naam)} (${m.n.toLocaleString('nl-NL')})</option>`).join('');
+  $('[name=model]').innerHTML='<option value="">Alle modellen</option>'+(fx.modellen||[]).map(v=>`<option>${esc(v)}</option>`).join('');
+  document.querySelectorAll('.chips').forEach(c=>c.innerHTML=(fx[c.dataset.k]||[]).map(v=>`<label><input type=checkbox value="${esc(v)}">${esc(v)}</label>`).join(''));
+  zoek();localStorage.carvisit=Date.now();
+}
+let t;document.addEventListener('input',e=>{if(!e.target.closest('#f,header,.bar'))return;if(e.target.name==='merk'){$('[name=model]').value='';modellen()}pagina=1;clearTimeout(t);t=setTimeout(zoek,250)});
+$('#ftoggle').onclick=()=>document.body.classList.add('fopen');$('#fclose').onclick=$('#scrim').onclick=()=>{document.body.classList.remove('fopen');scrollTo(0,0)};
+$('#fav').onclick=()=>{onlyFav=!onlyFav;$('#fav').style.background=onlyFav?'#fff3':'';pagina=1;zoek()};
+$('#reset').onclick=()=>{document.querySelectorAll('#f input[type=number],#f select').forEach(e=>e.value='');document.querySelectorAll('.chips input').forEach(i=>i.checked=false);$('#goed').checked=false;$('#verlaagd').checked=false;pagina=1;modellen();zoek()};
+$('#uit').onclick=()=>sb.auth.signOut();
+let mode='login',recovering=false,started=false;
+const NL={'Invalid login credentials':'E-mail of wachtwoord klopt niet.','Email not confirmed':'Bevestig eerst je e-mail via de link die we je stuurden.','User already registered':'Dit e-mailadres heeft al een account. Log in of gebruik "Wachtwoord vergeten".','Password should be at least 6 characters.':'Kies een wachtwoord van minimaal 8 tekens.'};
+const nl=m=>NL[m]||(/rate limit/i.test(m)?'Te veel e-mails in korte tijd. Probeer het over een uur opnieuw.':m);
+function setMode(m){mode=m;$('#err').textContent='';$('#info').textContent='';
+ $('#lt').textContent={login:'Inloggen',register:'Account aanmaken',forgot:'Wachtwoord vergeten',recovery:'Kies een nieuw wachtwoord'}[m];
+ $('#lb').textContent={login:'Inloggen',register:'Account aanmaken',forgot:'Stuur herstellink',recovery:'Wachtwoord opslaan'}[m];
+ $('#em').style.display=m=='recovery'?'none':'';$('#em').required=m!='recovery';
+ $('#pw').style.display=m=='forgot'?'none':'';$('#pw').required=m!='forgot';$('#pw').autocomplete=m=='login'?'current-password':'new-password';
+ $('#pw2').style.display=(m=='register'||m=='recovery')?'':'none';$('#pw2').required=(m=='register'||m=='recovery');
+ $('#l-reg').style.display=m=='login'?'':'none';$('#l-forgot').style.display=m=='login'?'':'none';$('#l-login').style.display=(m=='login'||m=='recovery')?'none':''}
+$('#l-reg').onclick=e=>{e.preventDefault();setMode('register')};$('#l-forgot').onclick=e=>{e.preventDefault();setMode('forgot')};$('#l-login').onclick=e=>{e.preventDefault();setMode('login')};
+setMode('login');
+$('#lf').onsubmit=async e=>{e.preventDefault();const err=$('#err'),info=$('#info');err.textContent='';info.textContent='';
+ const em=$('#em').value.trim(),pw=$('#pw').value,pw2=$('#pw2').value,here=location.origin+location.pathname;
+ if((mode=='register'||mode=='recovery')&&pw!==pw2){err.textContent='De wachtwoorden zijn niet gelijk.';return}
+ if(mode=='login'){const {error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)err.textContent=nl(error.message)}
+ else if(mode=='register'){const {data,error}=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:here}});
+  if(error)err.textContent=nl(error.message);else if(!data.session){info.textContent='Gelukt! We hebben je een e-mail gestuurd. Klik op de link erin om je account te bevestigen en log daarna in.';}}
+ else if(mode=='forgot'){const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:here});if(error)err.textContent=nl(error.message);else info.textContent='Als dit e-mailadres bij ons bekend is, ontvang je zo een e-mail met een link om een nieuw wachtwoord te kiezen.'}
+ else if(mode=='recovery'){const {error}=await sb.auth.updateUser({password:pw});if(error)err.textContent=nl(error.message);else{recovering=false;history.replaceState(null,'',location.pathname);document.body.classList.remove('anon');if(!started){started=true;init()}}}
+};
+sb.auth.onAuthStateChange((ev,session)=>{
+ if(ev==='PASSWORD_RECOVERY'){recovering=true;document.body.classList.add('anon');setMode('recovery');return}
+ if(recovering)return;
+ document.body.classList.toggle('anon',!session);if(session&&!started){started=true;init()}if(!session){started=false;setMode('login')}});
+sb.auth.getSession().then(({data})=>{if(!data.session)document.body.classList.add('anon')});
+</script></body></html>

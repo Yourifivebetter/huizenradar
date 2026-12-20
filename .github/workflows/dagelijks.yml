@@ -23,6 +23,10 @@ jobs:
         timeout-minutes: 100          # bij te traag: stoppen en wat er is toch uploaden
         continue-on-error: true
         run: python app.py --ververs
+      - name: Auto's ophalen
+        timeout-minutes: 90
+        continue-on-error: true
+        run: python app.py --auto
       - name: Uploaden naar Supabase
         if: ${{ !cancelled() }}
         run: python sync_supabase.py

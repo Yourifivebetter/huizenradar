@@ -1,0 +1,58 @@
+"""Auto's: ophalen en opslaan (aparte tabel `cars` in dezelfde huizen.db). Gebruik: python -m cars  of  python app.py --auto"""
+import json, time, traceback, importlib, sqlite3, os
+import db
+
+COLS = ["source","ext_id","url","make","model","variant","title","price","mileage","year","month","fuel","transmission","power_kw","power_hp",
+        "engine_cc","seller_type","seller_name","city","zip","price_label","images","details","prev_price","price_changed","first_seen","last_seen"]
+CFG = os.path.join(os.path.dirname(__file__), "..", "cars.json")
+STATUS = {"bezig": None, "aantal": 0}
+
+def init():
+    with db.conn() as c:
+        c.execute("""CREATE TABLE IF NOT EXISTS cars(
+            source TEXT, ext_id TEXT, url TEXT, make TEXT, model TEXT, variant TEXT, title TEXT, price INTEGER, mileage INTEGER, year INTEGER, month INTEGER,
+            fuel TEXT, transmission TEXT, power_kw INTEGER, power_hp INTEGER, engine_cc INTEGER, seller_type TEXT, seller_name TEXT, city TEXT, zip TEXT,
+            price_label TEXT, images TEXT, details TEXT, prev_price INTEGER, price_changed REAL, first_seen REAL, last_seen REAL,
+            PRIMARY KEY(source, ext_id))""")
+        c.execute("CREATE INDEX IF NOT EXISTS i_cars_make ON cars(make, model)")
+
+def upsert(rows):
+    if not rows: return
+    now = time.time()
+    with db.conn() as c:
+        for r in rows:
+            old = c.execute("SELECT first_seen, price, prev_price, price_changed FROM cars WHERE source=? AND ext_id=?", (r["source"], r["ext_id"])).fetchone()
+            r["first_seen"] = old["first_seen"] if old else now
+            r["last_seen"] = now
+            r["prev_price"], r["price_changed"] = (old["prev_price"], old["price_changed"]) if old else (None, None)
+            if old and old["price"] and r.get("price") and old["price"] != r["price"]:
+                r["prev_price"], r["price_changed"] = old["price"], now
+            r["images"] = json.dumps(r.get("images") or [], ensure_ascii=False); r["details"] = json.dumps(r.get("details") or {}, ensure_ascii=False)
+            c.execute(f"INSERT OR REPLACE INTO cars({','.join(COLS)}) VALUES({','.join('?'*len(COLS))})", [r.get(k) for k in COLS])
+
+def prune(source, before):
+    with db.conn() as c: c.execute("DELETE FROM cars WHERE source=? AND last_seen < ?", (source, before))
+
+def refresh(only=None):
+    init(); cfgs = json.load(open(CFG, encoding="utf8")); report = {}
+    for name, cfg in cfgs.items():
+        if only and name != only: continue
+        if not cfg.get("enabled", True): report[name] = "uitgeschakeld"; continue
+        try:
+            mod = importlib.import_module(f"cars.{cfg['adapter']}")
+            n, batch = 0, []
+            for r in mod.fetch(name, cfg):
+                batch.append(r); n += 1
+                if len(batch) >= 100:
+                    upsert(batch); batch = []; STATUS.update(bezig=name, aantal=n)
+                    if n % 1000 == 0: print(f"[{name}] {n} auto's opgehaald", flush=True)
+            upsert(batch)
+            prune(name, time.time() - 86400 * cfg.get("stale_days", 10))
+            report[name] = f"{n} auto's"; print(f"[{name}] klaar: {n} auto's", flush=True)
+        except Exception as e:
+            traceback.print_exc(); report[name] = f"FOUT: {e}"; print(f"[{name}] FOUT: {e}", flush=True)
+    STATUS.update(bezig=None)
+    return report
+
+if __name__ == "__main__":
+    print(refresh())

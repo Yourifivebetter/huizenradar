@@ -30,3 +30,27 @@ for src, items in by_source.items():
     d = requests.delete(f"{URL}/rest/v1/listings?source=eq.{src}&last_seen=lt.{oldest}", headers=H, timeout=120)  # verkocht/verdwenen
     if d.status_code >= 300: sys.exit(f"{src}: opruimen mislukt ({d.status_code}): {d.text[:300]}")
     print(f"{src}: {len(items)} woningen gesynchroniseerd")
+
+
+# ---- auto's (tabel public.cars) ----
+CARCOLS = ["source","ext_id","url","make","model","variant","title","price","mileage","year","month","fuel","transmission","power_kw","power_hp",
+           "engine_cc","seller_type","seller_name","city","zip","price_label","images","details","prev_price","price_changed","first_seen","last_seen"]
+with db.conn() as c:
+    has = c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='cars'").fetchone()
+    crows = [dict(r) for r in c.execute("SELECT * FROM cars")] if has else []
+if not crows:
+    print("auto's: geen lokale auto's, overgeslagen")
+else:
+    for r in crows:
+        r["images"] = json.loads(r.get("images") or "[]"); r["details"] = json.loads(r.get("details") or "{}")
+    by = {}
+    for r in crows: by.setdefault(r["source"], []).append(r)
+    for src, items in by.items():
+        for i in range(0, len(items), 500):
+            chunk = [{k: x.get(k) for k in CARCOLS} for x in items[i:i+500]]
+            r = requests.post(f"{URL}/rest/v1/cars?on_conflict=source,ext_id", headers={**H, "Prefer": "resolution=merge-duplicates,return=minimal"}, data=json.dumps(chunk), timeout=120)
+            if r.status_code >= 300: sys.exit(f"auto's {src}: upload mislukt ({r.status_code}): {r.text[:300]}")
+        oldest = min(x["last_seen"] for x in items) - 1
+        d = requests.delete(f"{URL}/rest/v1/cars?source=eq.{src}&last_seen=lt.{oldest}", headers=H, timeout=120)
+        if d.status_code >= 300: sys.exit(f"auto's {src}: opruimen mislukt ({d.status_code}): {d.text[:300]}")
+        print(f"auto's {src}: {len(items)} gesynchroniseerd")
