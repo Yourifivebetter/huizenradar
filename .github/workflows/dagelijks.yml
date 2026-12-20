@@ -20,6 +20,9 @@ jobs:
       - name: Huidige stand uit Supabase terugzetten
         run: python restore_from_supabase.py
       - name: Bronnen ophalen
+        timeout-minutes: 100          # bij te traag: stoppen en wat er is toch uploaden
+        continue-on-error: true
         run: python app.py --ververs
       - name: Uploaden naar Supabase
+        if: ${{ !cancelled() }}
         run: python sync_supabase.py
