@@ -33,11 +33,12 @@ def upsert(rows):
 def prune(source, before):
     with db.conn() as c: c.execute("DELETE FROM cars WHERE source=? AND last_seen < ?", (source, before))
 
-def refresh(only=None):
+def refresh(only=None, full=False):
     init(); cfgs = json.load(open(CFG, encoding="utf8")); report = {}
     for name, cfg in cfgs.items():
         if only and name != only: continue
         if not cfg.get("enabled", True): report[name] = "uitgeschakeld"; continue
+        if full: cfg = {**cfg, "pages_per_run": 10**6}
         try:
             mod = importlib.import_module(f"cars.{cfg['adapter']}")
             n, batch = 0, []
@@ -55,4 +56,5 @@ def refresh(only=None):
     return report
 
 if __name__ == "__main__":
-    print(refresh())
+    import sys
+    print(refresh(sys.argv[1] if len(sys.argv) > 1 else None, full="--volledig" in sys.argv))

@@ -11,10 +11,11 @@ COLS = ["source","ext_id","url","address","postcode","city","province","offer","
         "plot_area","rooms","bedrooms","bathrooms","year_built","energy","features","image","description","images","details","prev_price","price_changed",
         "dkey","first_seen","last_seen"]
 
+ALLEEN_AUTO = os.environ.get("ALLEEN_AUTO")          # bv. "viabovag": alleen die autobron synchroniseren, huizen overslaan
 db.init()
 with db.conn() as c:
-    rows = [dict(r) for r in c.execute("SELECT * FROM listings")]
-if not rows: sys.exit("Lokale database is leeg: ververs eerst de bronnen.")
+    rows = [] if ALLEEN_AUTO else [dict(r) for r in c.execute("SELECT * FROM listings")]
+if not rows and not ALLEEN_AUTO: sys.exit("Lokale database is leeg: ververs eerst de bronnen.")
 for r in rows:
     r["features"] = json.loads(r["features"] or "[]"); r["images"] = json.loads(r.get("images") or "[]"); r["details"] = json.loads(r.get("details") or "{}")
 by_source = {}
@@ -37,7 +38,7 @@ CARCOLS = ["source","ext_id","url","make","model","variant","title","price","mil
            "engine_cc","seller_type","seller_name","city","zip","price_label","images","details","prev_price","price_changed","first_seen","last_seen"]
 with db.conn() as c:
     has = c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='cars'").fetchone()
-    crows = [dict(r) for r in c.execute("SELECT * FROM cars")] if has else []
+    crows = [dict(r) for r in c.execute("SELECT * FROM cars" + (" WHERE source=?" if ALLEEN_AUTO else ""), ((ALLEEN_AUTO,) if ALLEEN_AUTO else ()))] if has else []
 if not crows:
     print("auto's: geen lokale auto's, overgeslagen")
 else:
@@ -54,3 +55,20 @@ else:
         d = requests.delete(f"{URL}/rest/v1/cars?source=eq.{src}&last_seen=lt.{oldest}", headers=H, timeout=120)
         if d.status_code >= 300: sys.exit(f"auto's {src}: opruimen mislukt ({d.status_code}): {d.text[:300]}")
         print(f"auto's {src}: {len(items)} gesynchroniseerd")
+
+
+# ---- verwijderde (verkochte) advertenties ook uit Supabase halen ----
+import urllib.parse
+RJ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "removed.json")
+if os.path.exists(RJ):
+    rem = json.load(open(RJ)); tot = 0
+    for table, pairs in rem.items():
+        bysrc = {}
+        for src, ext in pairs: bysrc.setdefault(src, []).append(ext)
+        for src, ids in bysrc.items():
+            for i in range(0, len(ids), 80):
+                inlist = ",".join('"' + x.replace('"', '') + '"' for x in ids[i:i+80])
+                d = requests.delete(f"{URL}/rest/v1/{table}?source=eq.{src}&ext_id=in.({urllib.parse.quote(inlist, safe='\",')})", headers=H, timeout=120)
+                if d.status_code >= 300: print(f"verwijderen uit {table}/{src} mislukt ({d.status_code}): {d.text[:200]}")
+                else: tot += len(ids[i:i+80])
+    print(f"verkocht/verdwenen: {tot} advertenties ook uit Supabase verwijderd")

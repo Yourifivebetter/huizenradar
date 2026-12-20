@@ -59,8 +59,9 @@ def fetch(name, cfg):
     first = _get(BASE + "/auto")
     if not first: return
     last = max([int(x) for x in re.findall(r"/auto/pagina-(\d+)", first)] or [1])
-    n = cfg.get("pages_per_run", 300)
-    start = (int(time.time() // 86400) * n) % max(last, 1) + 1
+    n = min(cfg.get("pages_per_run", 300), last)
+    start = 1 if n >= last else (int(time.time() // 86400) * n) % max(last, 1) + 1
+    print(f"[{name}] {last} pagina's in totaal, deze run {n}", flush=True)
     seen = set()
     for k in range(n):
         p = (start + k - 1) % last + 1
