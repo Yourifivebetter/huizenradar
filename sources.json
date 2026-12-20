@@ -1,0 +1,59 @@
+{
+  "demo-funda": {
+    "adapter": "demo",
+    "enabled": false,
+    "seed": 1,
+    "label": "Demo A"
+  },
+  "demo-jaap": {
+    "adapter": "demo",
+    "enabled": false,
+    "seed": 2,
+    "label": "Demo B"
+  },
+  "demo-huislijn": {
+    "adapter": "demo",
+    "enabled": false,
+    "seed": 3,
+    "label": "Demo C"
+  },
+  "voorbeeld-makelaar": {
+    "adapter": "jsonld",
+    "enabled": false,
+    "label": "Voorbeeld makelaar",
+    "urls": [
+      "https://www.voorbeeld-makelaar.nl/aanbod?page={page}"
+    ],
+    "pages": 3,
+    "offer": "koop"
+  },
+  "huislijn": {
+    "adapter": "huislijn",
+    "enabled": true,
+    "label": "Huislijn",
+    "offer": "koop",
+    "pages": 400,
+    "delay": 3.0,
+    "paths": [
+      "/koopwoning/nederland/nieuwste-aanbod",
+      "/koopwoning/nederland"
+    ],
+    "complete": false,
+    "stale_days": 7
+  },
+  "makelaarsland": {
+    "adapter": "makelaarsland",
+    "enabled": true,
+    "label": "Makelaarsland",
+    "delay": 1.0
+  },
+  "pararius": {
+    "adapter": "zah",
+    "enabled": true,
+    "label": "Pararius (via Zah.nl)",
+    "delay": 1.5,
+    "max_pages": 250,
+    "complete": false,
+    "stale_days": 21
+  }
+}

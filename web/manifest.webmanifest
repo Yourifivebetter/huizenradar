@@ -1,0 +1,1 @@
+{"name":"Huizenradar","short_name":"Huizenradar","description":"Koopwoningen van meerdere sites op één plek","start_url":"./","scope":"./","display":"standalone","background_color":"#f4efe6","theme_color":"#2f5d46","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}

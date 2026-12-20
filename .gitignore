@@ -1,0 +1,8 @@
+huizen.db
+*.log
+*.zip
+zah_state.json
+__pycache__/
+export/
+.env
+*.pyc

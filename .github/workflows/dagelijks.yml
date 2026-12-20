@@ -1,0 +1,24 @@
+name: Dagelijks bijwerken
+on:
+  schedule:
+    - cron: "0 3 * * *"      # elke nacht 03:00 UTC
+  workflow_dispatch:           # handmatig starten via de knop "Run workflow"
+concurrency: dagelijks
+jobs:
+  bijwerken:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      SUPABASE_URL: https://mvtygleygtfepwrdlfss.supabase.co
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests
+      - name: Huidige stand uit Supabase terugzetten
+        run: python restore_from_supabase.py
+      - name: Bronnen ophalen
+        run: python app.py --ververs
+      - name: Uploaden naar Supabase
+        run: python sync_supabase.py
