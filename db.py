@@ -48,6 +48,8 @@ def upsert(listings):
             l["details"] = json.dumps(l.get("details") or {}, ensure_ascii=False)
             old = c.execute("SELECT first_seen, price, prev_price, price_changed, images, details, description FROM listings WHERE source=? AND ext_id=?",
                             (l["source"], l["ext_id"])).fetchone()
+            if old and old["images"] and len(json.loads(old["images"])) > len(json.loads(l["images"])):   # eerder opgehaalde fotogalerij niet overschrijven met alleen de coverfoto
+                l["images"] = old["images"]
             l["first_seen"] = old["first_seen"] if old else l.get("first_seen", now)
             if old and not l.get("description"): l["description"] = old["description"]
             # prijsverandering bijhouden: alleen als er voorheen en nu een prijs is en die verschilt

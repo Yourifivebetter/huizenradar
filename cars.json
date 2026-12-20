@@ -111,5 +111,13 @@
    "Dodge",
    "Maserati"
   ]
+ },
+ "viabovag": {
+  "adapter": "viabovag",
+  "enabled": true,
+  "label": "ViaBOVAG",
+  "delay": 1.2,
+  "pages_per_run": 300,
+  "stale_days": 30
  }
 }

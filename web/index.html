@@ -180,6 +180,7 @@ function renderModal(i){const imgs=(i.images&&i.images.length?i.images:(i.image?
    ${i.features.length?`<div class="chips" style="pointer-events:none">${i.features.map(f=>`<label>${esc(f)}</label>`).join('')}</div>`:''}
    ${i.description?`<div><h3 style="margin:0 0 6px">Omschrijving</h3><div class="desc">${esc(i.description)}</div></div>`:''}
    ${det.length?`<div><h3 style="margin:0 0 6px">Kenmerken</h3><div class="dtab">${det.map(([a,b])=>`<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}</div></div>`:''}
+   ${imgs.length<=1?'<div class="meta">📷 Meer foto\'s en alle details staan bij de aanbieder. Gebruik de knop hieronder.</div>':''}
    <div class="mact">${i.bronnen.map((b,x)=>`<a class="${x?'alt':''}" href="${url(b.url)}" target="_blank" rel="noopener noreferrer">Bekijk op ${esc(b.bron)}${b.prijs?' ('+esc(eur(b.prijs))+')':''} ↗</a>`).join('')}
     <a class="alt" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener noreferrer">Op de kaart ↗</a><button data-fav="${esc(i.dkey)}">${favs.has(i.dkey)?'♥ In favorieten':'♡ Favoriet'}</button></div>
    ${imgs.length<=1?'<div class="meta">Meer foto’s en de volledige advertentie staan bij de bron hierboven.</div>':''}
