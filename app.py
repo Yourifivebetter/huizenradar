@@ -104,7 +104,8 @@ class H(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     db.init()
     with db.conn() as c: empty = c.execute("SELECT COUNT(*) FROM listings").fetchone()[0] == 0
-    if "--ververs" in sys.argv: print(sources.refresh())
+    if "--ververs" in sys.argv:
+        print(sources.refresh()); sys.exit(0)          # alleen ophalen en stoppen (geen webserver)
     elif empty: sources.refresh_async()
     port = int(os.environ.get("PORT", 8000))
     import socket
