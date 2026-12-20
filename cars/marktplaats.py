@@ -65,7 +65,9 @@ def _parse(l, make, name):
 
 def fetch(name, cfg):
     seen = set()
-    for make in cfg["makes"]:
+    makes = list(cfg["makes"]); k = (int(time.time() // 86400) * 12) % len(makes)
+    makes = makes[k:] + makes[:k]            # elke nacht ander beginmerk: bij een 403 komen de andere merken de volgende nacht aan bod
+    for make in makes:
         for p in range(1, cfg.get("pages_per_make", 20) + 1):
             sr = _page(make, p); time.sleep(cfg.get("delay", 1.5))
             if not sr: break

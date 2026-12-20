@@ -62,8 +62,8 @@
   "adapter": "marktplaats",
   "enabled": true,
   "label": "Marktplaats",
-  "delay": 1.5,
-  "pages_per_make": 15,
+  "delay": 3.0,
+  "pages_per_make": 12,
   "stale_days": 10,
   "makes": [
    "Audi",
