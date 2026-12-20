@@ -85,6 +85,9 @@ def facets():
 class H(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=STATIC, **k)
     def log_message(self, *a): pass
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-cache")      # telefoon haalt altijd de nieuwste pagina op
+        super().end_headers()
     def _json(self, obj, code=200):
         b = json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(code); self.send_header("Content-Type", "application/json; charset=utf-8")
