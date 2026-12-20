@@ -23,14 +23,18 @@ def refresh(only=None):
             n, batch = 0, []
             for l in mod.fetch(name, cfg):          # in blokken wegschrijven: resultaten zijn direct zichtbaar
                 batch.append(l); n += 1
-                if len(batch) >= 100: db.upsert(batch); batch = []; STATUS.update(bezig=name, aantal=n)
+                if len(batch) >= 100:
+                    db.upsert(batch); batch = []; STATUS.update(bezig=name, aantal=n)
+                    if n % 1000 == 0: print(f"[{name}] {n} woningen opgehaald", flush=True)
             db.upsert(batch)
             db.fix_up()
             db.prune(name, start if cfg.get('complete', True) else time.time() - 86400 * cfg.get('stale_days', 7))                    # alleen bij een volledige run (bij fout slaan we dit over)
             report[name] = f"{n} woningen"
+            print(f"[{name}] klaar: {n} woningen", flush=True)
         except Exception as e:
             traceback.print_exc()
             report[name] = f"FOUT: {e}"
+            print(f"[{name}] FOUT: {e}", flush=True)
     return report
 
 def refresh_async(only=None):
