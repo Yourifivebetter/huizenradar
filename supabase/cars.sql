@@ -28,7 +28,7 @@ declare
   tot int; items jsonb; laatst double precision; perbron jsonb;
 begin
   with f as (
-    select l.* from cars l where
+    select l.source, l.ext_id from cars l where
       (p->>'q' is null or not exists (select 1 from regexp_split_to_table(trim(p->>'q'), '\s+') w
          where w <> '' and not (l.title ilike '%'||w||'%' or l.variant ilike '%'||w||'%' or l.city ilike '%'||w||'%' or (l.make||' '||l.model) ilike '%'||w||'%')))
       and (not (p ? 'merk') or l.make in (select jsonb_array_elements_text(p->'merk')))
@@ -43,12 +43,12 @@ begin
       and (p->>'jaar_max' is null or l.year <= (p->>'jaar_max')::int)
       and (p->>'pk_min' is null or l.power_hp >= (p->>'pk_min')::int)
       and (p->>'goed' is null or l.price_label in ('good-price','great-price'))
-      and public.in_straal(p, l.zip, l.city)
+      and public.in_straal(p, l.lat, l.lon)
       and (p->>'verlaagd' is null or l.prev_price > l.price)
       and (p->>'dagen' is null or l.first_seen >= extract(epoch from now()) - 86400 * (p->>'dagen')::int)
       and (not (p ? 'favs') or l.ext_id in (select jsonb_array_elements_text(p->'favs')))
   ), pg as (
-    select * from f order by
+    select c.* from f join cars c using (source, ext_id) order by
       case when s = 'nieuw' then first_seen end desc nulls last,
       case when s = 'prijs_op' then price end asc nulls last,
       case when s = 'prijs_af' then price end desc nulls last,

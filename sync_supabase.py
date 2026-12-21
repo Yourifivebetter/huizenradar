@@ -82,4 +82,7 @@ if os.path.exists(GC):
     for i in range(0, len(grows), 1000):
         r = requests.post(f"{URL}/rest/v1/geo?on_conflict=key", headers={**H, "Prefer": "resolution=merge-duplicates,return=minimal"}, data=json.dumps(grows[i:i+1000]), timeout=120)
         if r.status_code >= 300: print(f"geo upload mislukt ({r.status_code}): {r.text[:200]}"); break
-    else: print(f"geo: {len(grows)} locaties gesynchroniseerd")
+    else:
+        print(f"geo: {len(grows)} locaties gesynchroniseerd")
+        b = requests.post(f"{URL}/rest/v1/rpc/geo_backfill", headers=H, data="{}", timeout=300)      # rijen zonder coördinaten alsnog koppelen
+        print("coördinaten gekoppeld" if b.status_code < 300 else f"koppelen mislukt ({b.status_code}): {b.text[:200]}")
