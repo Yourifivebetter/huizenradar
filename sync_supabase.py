@@ -86,3 +86,8 @@ if os.path.exists(GC):
         print(f"geo: {len(grows)} locaties gesynchroniseerd")
         b = requests.post(f"{URL}/rest/v1/rpc/geo_backfill", headers=H, data="{}", timeout=300)      # rijen zonder coördinaten alsnog koppelen
         print("coördinaten gekoppeld" if b.status_code < 300 else f"koppelen mislukt ({b.status_code}): {b.text[:200]}")
+
+
+# ---- voorberekende cijfers voor de autopagina (totaal, merken, bronnen) verversen: dat maakt de pagina snel ----
+rs = requests.post(f"{URL}/rest/v1/rpc/refresh_car_stats", headers=H, data="{}", timeout=300)
+print("autostatistieken ververst" if rs.status_code < 300 else f"statistieken verversen mislukt ({rs.status_code}): {rs.text[:200]}")

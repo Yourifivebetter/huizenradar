@@ -1,0 +1,7 @@
+-- Snelheid autopagina (uitgevoerd in de Supabase SQL-editor op 21-12-2026)
+-- 1. car_stats (1 rij) + refresh_car_stats(): totaal, laatst, per_bron, merken, modellen, brandstof, transmissie, verkoper; sync_supabase.py ververst na elke upload.
+-- 2. zoek_auto: snel pad zonder filters (index + car_stats), smalle CTE (source, ext_id + sorteerkolommen) en join voor de paginarijen.
+-- 3. facetten_auto leest uit car_stats (alleen modellen per merk live).
+-- 4. indexen: i_cars_s_* (sortering) en i_cars_cover (index-only filteren); plan_cache_mode = force_custom_plan op zoek_auto/facetten_auto.
+-- 5. cars.zoek (gegenereerde lowercase zoektekst): vervangt de ilike-keten (die bij NULL-variant alles liet matchen: ViaBOVAG) in zoek_auto.
+-- 6. alter table cars/listings set (toast_tuple_target = 128); vacuum full.
