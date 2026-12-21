@@ -1,0 +1,17 @@
+name: Locaties uploaden
+on:
+  workflow_dispatch:
+jobs:
+  geo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: https://mvtygleygtfepwrdlfss.supabase.co
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      ALLEEN_AUTO: geen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests
+      - run: python sync_supabase.py
