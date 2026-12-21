@@ -2,7 +2,7 @@
 Gebruik:  set SUPABASE_URL=https://xxxx.supabase.co   set SUPABASE_SERVICE_KEY=<service_role-sleutel>
           python sync_supabase.py          (eerst `python app.py --ververs` of de knop gebruikt om lokaal te verversen)
 De service_role-sleutel blijft op je pc; zet hem NOOIT in de website of in een bestand dat je deelt."""
-import json, os, sys, requests, db
+import json, os, re, sys, time, requests, db, geo
 
 URL = os.environ.get("SUPABASE_URL", "").rstrip("/"); KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
 if not URL or not KEY: sys.exit("Zet SUPABASE_URL en SUPABASE_SERVICE_KEY (zie SETUP-SUPABASE.md).")
@@ -101,6 +101,24 @@ if os.path.exists(RJ):
 
 
 # ---- coordinaten voor de straalfilter ----
+def zoek_ontbrekende():
+    """Plaatsen die alleen in Supabase voorkomen (bronnen die niet in deze ronde zaten) alsnog opzoeken."""
+    r = requests.post(f"{URL}/rest/v1/rpc/geo_ontbrekend", headers=H, data="{}", timeout=120)
+    r.raise_for_status()
+    nieuw = []
+    for plaats in r.json():
+        v = geo.lookup(re.sub(r"\s+\(?(ov|gld|nh|zh|nb|lb|ut|fr|gr|dr|fl|zl)\)?$", "", plaats), "woonplaats")
+        if v == "fout":
+            break
+        if v:
+            nieuw.append({"key": f"pl:{plaats}", "lat": v[0], "lon": v[1]})
+        time.sleep(0.05)
+    for i in range(0, len(nieuw), 100):
+        requests.post(f"{URL}/rest/v1/geo?on_conflict=key", headers={**H, "Prefer": "resolution=merge-duplicates,return=minimal"},
+                      data=json.dumps(nieuw[i:i+100]), timeout=280).raise_for_status()
+    print(f"geo: {len(nieuw)} ontbrekende plaatsen gevonden")
+
+
 GC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "geo_cache.json")
 if os.path.exists(GC):
     g = json.load(open(GC, encoding="utf8"))
@@ -110,6 +128,10 @@ if os.path.exists(GC):
         if r.status_code >= 300: print(f"geo upload mislukt ({r.status_code}): {r.text[:200]}"); break
     else:
         print(f"geo: {len(grows)} locaties gesynchroniseerd")
+        try:
+            zoek_ontbrekende()
+        except Exception as ex:                 # niet erg: volgende ronde opnieuw
+            print(f"ontbrekende plaatsen niet opgezocht: {ex!r}")
         b = requests.post(f"{URL}/rest/v1/rpc/geo_backfill", headers=H, data="{}", timeout=300)      # rijen zonder coördinaten alsnog koppelen
         print("coördinaten gekoppeld" if b.status_code < 300 else f"koppelen mislukt ({b.status_code}): {b.text[:200]}")
 

@@ -15,12 +15,17 @@ UA = {"User-Agent": "Mozilla/5.0 (compatible; Zoekradar/1.0; persoonlijk gebruik
 MAX = int(os.environ.get("EXTRA_MAX", "1500"))
 DELAY = float(os.environ.get("EXTRA_DELAY", "0.8"))
 OPNIEUW = 7 * 86400
-VERSIE = {"broekhuis": 2, "poncenter": 2}     # ophogen na een parserverbetering: dan worden bekende advertenties opnieuw gelezen
+VERSIE = {"broekhuis": 2, "poncenter": 2, "century": 2, "era": 2}     # ophogen na een parserverbetering: dan worden bekende advertenties opnieuw gelezen
 LOCK = threading.Lock()                 # sqlite: één schrijver tegelijk
 
 
 class Geblokkeerd(Exception):
     pass
+
+
+# RE/MAX verbreekt na een paar honderd snelle verzoeken de verbinding: daar rustiger en minder per nacht
+RUSTIG = {"remax": (2.5, 150)}        # bron: (pauze in seconden, maximaal per ronde)
+OP_RIJ = 5                            # zoveel verbindingsfouten achter elkaar: stoppen voor vandaag
 
 
 def get(s, url):
@@ -100,12 +105,18 @@ def heel(v):
     return int(v) if isinstance(v, (int, float)) else None
 
 
+def plaatsnaam(x):
+    """"Hengelo OV" -> "Hengelo": een provincieafkorting erachter vindt de kaart niet."""
+    return re.sub(r"\s+\(?(OV|GLD|NH|ZH|NB|LB|UT|FR|GR|DR|FL|ZL)\)?$", "", x.strip()) if isinstance(x, str) else x
+
+
 def woning(p, **kw):
     fotos = kw.pop("fotos", [])
     basis = dict(url=p.url, postcode=None, city=None, province=None, offer="koop", ptype=None, price=None, living_area=None, plot_area=None,
                  rooms=None, bedrooms=None, bathrooms=None, year_built=None, energy=None, features=[], description=(p.meta("description") or "")[:600],
                  image=fotos[0] if fotos else None, images=fotos, details={})
     basis.update(kw)
+    basis["city"] = plaatsnaam(basis["city"])
     for k in ("price", "living_area", "plot_area", "rooms", "bedrooms", "bathrooms", "year_built"):
         basis[k] = heel(basis[k])
     if basis["postcode"]:
@@ -282,6 +293,7 @@ def auto(p, **kw):
                  transmission=None, power_kw=None, power_hp=None, engine_cc=None, seller_type="dealer", seller_name=None, city=None, zip=None,
                  price_label=None, images=fotos[:12], details={})
     basis.update(kw)
+    basis["city"] = plaatsnaam(basis["city"])
     for k in ("price", "mileage", "year", "month", "power_kw", "power_hp", "engine_cc"):
         basis[k] = heel(basis[k])
     if basis["power_hp"] and not basis["power_kw"]:
@@ -353,10 +365,11 @@ def p_century(p):
     naam, variant = p.t[i - 2], p.t[i - 1].strip(" |")
     m = next((x for x in MERKEN if naam.lower().startswith(x.lower())), naam.split(" ")[0])
     nr = re.search(r"-(\d{6,})(?:-\d+)?$", p.url)
-    zaak = next((x for x in reversed(p.t) if re.fullmatch(r"Century [A-Z][\w\- ]{2,25}", x) and x != "Century Autogroep"), "Century Autogroep")
+    zaak = next((x for x in reversed(p.t) if re.fullmatch(r"Century [A-Z][\w\- ]{2,25}", x) and x != "Century Autogroep"
+                 and "Abonnement" not in x), "Century Autogroep")         # "Privé Abonnement" is een menulink, geen vestiging
     return auto(p, make=m, model=naam[len(m):].strip() or None, variant=variant or None, price=euro(p.t[i + 1]), mileage=p.na("Kilometerstand"),
                 year=p.na("Bouwjaar"), fuel=brandstof(p.na("Brandstof")), transmission=bak(p.na("Transmissie")), power_hp=getal(p.na("Vermogen (pk)")),
-                seller_name=zaak, city=zaak.replace("Century ", "") if zaak != "Century Autogroep" else None,
+                seller_name=zaak, city=re.sub(r"^Century (Occasion ?Centrum )?", "", zaak) if zaak != "Century Autogroep" else None,
                 fotos=p.fotos(r'"(https://[^"]+/%s-\d+\.jpg)"' % nr.group(1)) if nr else [])
 
 
@@ -466,11 +479,13 @@ def draai(naam):
     overslaan = bewaking.leeg_bekend(naam)
     nieuw = [e for e in urls if e not in oud and e not in overslaan]
     stale = sorted((e for e in oud if e in urls and nu - oud[e] > OPNIEUW), key=oud.get)
-    todo = (nieuw + stale)[:MAX]
+    pauze, hoogstens = RUSTIG.get(naam, (DELAY, MAX))
+    todo = (nieuw + stale)[:min(hoogstens, MAX)]
     print(f"[{naam}] {len(urls)} in lijst, {len(nieuw)} nieuw, {len(weg)} verdwenen, {len(todo)} ophalen", flush=True)
 
     batch, goed, leeg, fout = [], 0, 0, 0
     zonder = []                      # gelezen, maar geen advertentie meer (verkocht/verhuurd)
+    op_rij = 0
 
     def schrijf():
         if batch:
@@ -480,9 +495,10 @@ def draai(naam):
 
     try:
         for n, e in enumerate(todo, 1):
-            time.sleep(DELAY)
+            time.sleep(pauze)
             try:
                 r = get(s, urls[e])
+                op_rij = 0
                 rij = lees(Pagina(urls[e], r.content.decode("utf8", "replace"))) if r.status_code == 200 else None
             except Geblokkeerd:
                 raise
@@ -490,6 +506,11 @@ def draai(naam):
                 fout += 1
                 if fout <= 3:
                     print(f"[{naam}] {urls[e]}: {ex!r}", flush=True)
+                if isinstance(ex, (requests.ConnectionError, requests.Timeout)):
+                    op_rij += 1
+                    if op_rij >= OP_RIJ and goed:        # de site wil even niet meer; morgen verder
+                        print(f"[{naam}] gestopt na {n} van {len(todo)}: de site verbreekt de verbinding", flush=True)
+                        break
                 if fout > 50 and goed < fout:
                     raise RuntimeError("te veel fouten")
                 continue
