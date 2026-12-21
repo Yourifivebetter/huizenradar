@@ -7,7 +7,7 @@ concurrency: dagelijks
 jobs:
   bijwerken:
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 360
     env:
       PYTHONUNBUFFERED: "1"
       SUPABASE_URL: https://mvtygleygtfepwrdlfss.supabase.co
@@ -24,7 +24,7 @@ jobs:
         continue-on-error: true
         run: python app.py --ververs
       - name: Auto's ophalen
-        timeout-minutes: 90
+        timeout-minutes: 120
         continue-on-error: true
         run: python app.py --auto
       - name: Verkochte advertenties verwijderen

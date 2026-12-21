@@ -2,7 +2,7 @@
 
 ## In de cloud (nu actief)
 GitHub Actions draait elke nacht om 03:00 UTC (04:00/05:00 Nederlandse tijd) de workflow `Dagelijks bijwerken`
-in de private repository `Yourifivebetter/huizenradar`:
+in de repository `Yourifivebetter/huizenradar` (publiek gemaakt zodat de Actions-minuten onbeperkt gratis zijn; er staan geen geheimen in, de Supabase-sleutel zit alleen in GitHub Secrets):
 1. stand terugzetten uit Supabase (`restore_from_supabase.py`), zodat "Nieuw" en prijsverlagingen kloppen
 2. bronnen ophalen (`python app.py --ververs`, max. 100 minuten)
 3. auto's ophalen (`python app.py --auto`: AutoScout24, Marktplaats, ViaBOVAG)
