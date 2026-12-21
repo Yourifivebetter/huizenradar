@@ -84,6 +84,12 @@ def facets():
         for (x,) in c.execute("SELECT features FROM listings"): feats.update(json.loads(x or "[]"))
         return {"type": f("ptype"), "provincie": f("province"), "bron": f("source"), "label": f("energy"), "kenmerk": sorted(feats), "aanbod": f("offer")}
 
+def bron_status():
+    cars.init()
+    with db.conn() as c:
+        q = lambda soort, t: [{"soort": soort, "bron": r[0], "n": r[1], "laatst": r[2]} for r in c.execute(f"SELECT source, COUNT(*), MAX(last_seen) FROM {t} GROUP BY source")]
+        return {"db": os.path.getsize(db.DB), "bronnen": q("huizen", "listings") + q("auto", "cars")}
+
 class H(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=STATIC, **k)
     def log_message(self, *a): pass
@@ -102,6 +108,7 @@ class H(SimpleHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path == "/api/zoek": return self._json(search(parse_qs(u.query)))
         if u.path == "/api/status": return self._json(sources.STATUS)
+        if u.path == "/api/bronnen": return self._json(bron_status())
         if u.path == "/api/woning": return self._json(one((parse_qs(u.query).get("k") or [""])[0]))
         if u.path == "/api/facetten": return self._json(facets())
         if u.path == "/api/auto/status": return self._json(cars.STATUS)

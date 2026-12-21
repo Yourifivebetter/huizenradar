@@ -15,6 +15,7 @@ UA = {"User-Agent": "Mozilla/5.0 (compatible; Zoekradar/1.0; persoonlijk gebruik
 MAX = int(os.environ.get("EXTRA_MAX", "1500"))
 DELAY = float(os.environ.get("EXTRA_DELAY", "0.8"))
 OPNIEUW = 7 * 86400
+VERSIE = {"broekhuis": 2, "poncenter": 2}     # ophogen na een parserverbetering: dan worden bekende advertenties opnieuw gelezen
 LOCK = threading.Lock()                 # sqlite: één schrijver tegelijk
 
 
@@ -288,6 +289,24 @@ def merk(d):
     return re.sub(r"\s+Bedrijfswagens$", "", m) if m else None
 
 
+VESTIGING = {}                        # url van de vestigingspagina -> (postcode, plaats)
+
+
+def vestiging(h):
+    m = re.search(r'href="(https://www\.[a-z]+\.nl/vestigingen/[a-z0-9\-]+)"', h)
+    if not m:
+        return None, None
+    u = m.group(1)
+    if u not in VESTIGING:
+        time.sleep(DELAY)
+        s = requests.Session()
+        s.headers.update(UA)
+        t = get(s, u).text
+        pc, pl = re.search(r'"postalCode"\s*:\s*"([^"]+)"', t), re.search(r'"addressLocality"\s*:\s*"([^"]+)"', t)
+        VESTIGING[u] = (pc.group(1) if pc else None, pl.group(1) if pl else None)
+    return VESTIGING[u]
+
+
 def p_dvauto(p):                      # Wensink, Century, Pon Center (zelfde websiteplatform)
     d = p.ld("Car")
     if not d:
@@ -302,10 +321,15 @@ def p_dvauto(p):                      # Wensink, Century, Pon Center (zelfde web
     fotos = d.get("image") if isinstance(d.get("image"), list) else [d.get("image")] if d.get("image") else []
     nr = re.search(r"-(\d{6,})(?:-\d+)?$", p.url)
     meer = p.fotos(r'(https://media-eigenwebsite[a-z]*\.export\.dv\.nl/\d+/%s-\d+\.jpg)' % nr.group(1)) if nr else []
+    naam, pc, stad = door.get("name"), a.get("postalCode"), a.get("addressLocality")
+    if not stad:                          # Pon Center: adres staat op de vestigingspagina
+        pc, stad = vestiging(p.h)
+        m = re.search(r'/vestigingen/(pon-center-[a-z0-9\-]+)"', p.h)
+        naam = naam or (" ".join(w.capitalize() for w in m.group(1).split("-")) if m else None)
     return auto(p, make=merk(d), model=model, variant=variant or None, price=o.get("price"), mileage=p.na("Kilometerstand"),
                 year=d.get("productionDate") or p.na("Bouwjaar"), fuel=brandstof(p.na("Brandstof") or motor.get("fuelType")),
                 transmission=bak(d.get("vehicleTransmission") or p.na("Transmissie")), power_hp=getal((motor.get("enginePower") or {}).get("value") or p.na("Vermogen (pk)")),
-                seller_name=door.get("name") or "Pon Center", city=a.get("addressLocality"), zip=a.get("postalCode"), fotos=meer or fotos)
+                seller_name=naam or "Pon Center", city=stad, zip=pc, fotos=meer or fotos)
 
 
 MERKEN = ("Alfa Romeo", "Land Rover", "Aston Martin", "Lynk & Co", "DS Automobiles", "Rolls-Royce")
@@ -358,11 +382,20 @@ def p_broekhuis(p):
         return None
     motor = d.get("vehicleEngine") or {}
     img = d.get("image")
+    zaak, plek = None, None
+    if "Dit voertuig staat bij:" in p.t:          # naam, straat, "3712 DE Zeist"
+        i = p.t.index("Dit voertuig staat bij:")
+        zaak = p.t[i + 1]
+        plek = next((m for m in (re.match(r"(\d{4}\s?[A-Z]{2})\s+(.+)$", x) for x in p.t[i + 2:i + 6]) if m), None)
+    else:
+        m = re.search(r'"affiliation":"((?:[^"\\]|\\.)+)"', p.h)
+        zaak = json.loads(f'"{m.group(1)}"').strip() if m else None
     fotos = p.fotos(r'"((?:https://storage\.googleapis\.com)?/prd-productservice-media/products/\d+/images/[0-9a-f]+/full\.webp)"', "https://storage.googleapis.com")
     return auto(p, make=merk(d), model=p.na("Model"), variant=p.na("Uitvoering"), price=(d.get("offers") or {}).get("price"),
                 mileage=p.na("Kilometerstand"), year=d.get("productionDate"), fuel=brandstof(motor.get("fuelType")),
                 transmission=bak(d.get("vehicleTransmission")), power_hp=getal((motor.get("enginePower") or {}).get("value")),
-                seller_name="Broekhuis", fotos=fotos or (img if isinstance(img, list) else [img] if img else []))
+                seller_name=zaak or "Broekhuis", zip=plek.group(1) if plek else None,
+                city=plek.group(2) if plek else (zaak.split()[-1] if zaak and len(zaak.split()) > 1 else None), fotos=fotos or (img if isinstance(img, list) else [img] if img else []))
 
 
 def lijst_dv(basis):
@@ -409,8 +442,10 @@ def draai(naam):
     urls = {ext_id(u): u for u in lijst(s)}
     nu = time.time()
     with LOCK, db.conn() as c:
-        oud = {r["ext_id"]: json.loads(r["details"] or "{}").get("opgehaald", 0)
-               for r in c.execute(f"SELECT ext_id, details FROM {tabel} WHERE source=?", (naam,))}
+        oud = {}
+        for r in c.execute(f"SELECT ext_id, details FROM {tabel} WHERE source=?", (naam,)):
+            d = json.loads(r["details"] or "{}")
+            oud[r["ext_id"]] = d.get("opgehaald", 0) if d.get("v", 1) >= VERSIE.get(naam, 1) else 0
         if not urls or len(urls) < len(oud) / 2:
             return f"{naam}: lijst onverwacht klein ({len(urls)} tegen {len(oud)} bekend), niets gewijzigd"
         weg = [e for e in oud if e not in urls]
@@ -446,7 +481,7 @@ def draai(naam):
                 continue
             if rij:
                 rij.update(source=naam, ext_id=e)
-                rij["details"] = {**rij.get("details", {}), "opgehaald": int(time.time())}
+                rij["details"] = {**rij.get("details", {}), "opgehaald": int(time.time()), "v": VERSIE.get(naam, 1)}
                 batch.append(rij)
                 goed += 1
             else:
@@ -476,6 +511,7 @@ def run(namen):
             print(uit, flush=True)
     with LOCK:
         db.fix_up()
+        cars.markeer_dubbel()
 
 
 if __name__ == "__main__":

@@ -224,3 +224,26 @@ dialog{border:0;padding:0;color:inherit;background:none}
 @media(min-width:861px){body.lock{overflow:hidden}}
 body.fopen,body.lock{overflow:hidden}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* vergelijken, kaart en bronoverzicht */
+.vgl{order:2;align-self:flex-start;margin:0 16px 14px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;position:relative;z-index:2}
+.vgl[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.vbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;display:flex;align-items:center;gap:14px;background:#07363c;color:#fff;border-radius:14px;padding:10px 16px;box-shadow:var(--shadow);white-space:nowrap}
+.vbar[hidden]{display:none}.vbar .link{color:#fff}.vbar .btn[disabled]{opacity:.5;cursor:default}
+body.vgl-aan footer{padding-bottom:100px}
+body.vgl-aan .toast{bottom:96px}
+#extra{width:min(900px,calc(100vw - 24px));max-width:none;max-height:90vh;background:#fff;border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+#extra::backdrop{background:rgba(4,30,34,.6)}
+#extra .sheet{height:auto;max-height:90vh}
+.xb{padding:16px 20px 24px}.vtab{overflow-x:auto}
+.vtab table{width:100%;border-collapse:collapse;font-size:15px}
+.vtab th,.vtab td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.vtab tbody th{color:var(--mute);font-weight:500}
+.vtab thead th img{width:100%;max-width:220px;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block;margin-bottom:8px}
+.vtab thead th span{display:block}.vtab thead th small{display:block;color:var(--mute);font-weight:400}
+.vtab table:not(.stat) th[scope=col]{width:30%;min-width:140px}
+@media(max-width:600px){.xb{padding:8px 10px 18px}.vtab table{font-size:14px}.vtab th,.vtab td{padding:9px 6px}.vtab tbody th{font-size:13px;overflow-wrap:anywhere}.vtab table:not(.stat) th[scope=col]{min-width:118px}}
+#kaartvak{margin-bottom:18px}#kaart{height:min(460px,60vh);border:1px solid var(--line);border-radius:16px;z-index:0}
+#kaartvak .sub{margin-top:8px}
+#kaartb[aria-pressed=true]{background:var(--ink);color:#fff}
+.pop{border:0;background:none;padding:0;font:inherit;text-align:left;cursor:pointer;display:grid;gap:2px}.pop b{font-size:16px}

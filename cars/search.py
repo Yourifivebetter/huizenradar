@@ -17,7 +17,7 @@ def search(q):
     if g("q"):
         for w in g("q").split():
             where.append("(title LIKE ? OR variant LIKE ? OR city LIKE ? OR make || ' ' || model LIKE ?)"); args += [f"%{w}%"] * 4
-    for key, col in (("merk", "make"), ("model", "model"), ("brandstof", "fuel"), ("transmissie", "transmission"), ("verkoper", "seller_type")):
+    for key, col in (("merk", "make"), ("model", "model"), ("brandstof", "fuel"), ("transmissie", "transmission"), ("verkoper", "seller_type"), ("bron", "source")):
         v = q.get(key) or []
         if v: where.append(f"{col} IN ({','.join('?'*len(v))})"); args += v
     for key, col, op in (("prijs_min", "price", ">="), ("prijs_max", "price", "<="), ("km_max", "mileage", "<="), ("jaar_min", "year", ">="), ("jaar_max", "year", "<="), ("pk_min", "power_hp", ">=")):
@@ -27,6 +27,7 @@ def search(q):
     if g("verlaagd"): where.append("prev_price IS NOT NULL AND price < prev_price")
     if g("dagen"): where.append("first_seen >= ?"); args.append(time.time() - 86400 * int(g("dagen")))
     if "favs" in q: where.append(f"ext_id IN ({','.join('?'*len(q['favs']))})"); args += q["favs"]
+    if "favs" not in q and "bron" not in q: where.append("NOT dubbel")
     order = SORTS.get(g("sorteer", "nieuw"), SORTS["nieuw"])
     page, per = max(int(g("pagina", 1)), 1), 24
     with db.conn() as c:
@@ -40,7 +41,13 @@ def one(i):
     with db.conn() as c:
         r = c.execute("SELECT * FROM cars WHERE ext_id=?", (i,)).fetchone()
     if not r: return None
-    r = dict(r); r["images"] = json.loads(r["images"] or "[]"); r["details"] = json.loads(r["details"] or "{}"); return r
+    r = dict(r); r["images"] = json.loads(r["images"] or "[]"); r["details"] = json.loads(r["details"] or "{}")
+    r["ook"] = []
+    if r["dubbel"] or r["sites"] > 1:
+        with db.conn() as c:
+            r["ook"] = [dict(x) for x in c.execute("SELECT source, url FROM cars WHERE price=? AND mileage=? AND year=? AND lower(make)=lower(?) AND source<>?",
+                                                    (r["price"], r["mileage"], r["year"], r["make"], r["source"]))]
+    return r
 
 def facets(q=None):
     cars.init(); sel = (q or {}).get("merk") or []
@@ -49,4 +56,4 @@ def facets(q=None):
         mw, ma = (f"WHERE make IN ({','.join('?'*len(sel))})", sel) if sel else ("", [])
         models = [r[0] for r in c.execute(f"SELECT DISTINCT model FROM cars {mw}{' AND' if sel else ' WHERE'} model IS NOT NULL ORDER BY 1", ma)]
         f = lambda col: [r[0] for r in c.execute(f"SELECT DISTINCT {col} FROM cars WHERE {col} IS NOT NULL ORDER BY 1")]
-        return {"merken": makes, "modellen": models, "brandstof": f("fuel"), "transmissie": f("transmission"), "verkoper": f("seller_type")}
+        return {"merken": makes, "modellen": models, "brandstof": f("fuel"), "transmissie": f("transmission"), "verkoper": f("seller_type"), "bron": f("source")}

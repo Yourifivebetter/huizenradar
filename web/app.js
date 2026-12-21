@@ -10,6 +10,9 @@ const eur = n => n ? '€ ' + nf(n) : 'Prijs op aanvraag';
 const eurK = n => n >= 1e6 ? '€ ' + nf(n / 1e6) + ' mln' : '€ ' + nf(n);
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const dag = t => new Date(t * 1000).toLocaleDateString('nl-NL', {day: 'numeric', month: 'long', year: 'numeric'});
+const BRONNAMEN = {huislijn: 'Huislijn', makelaarsland: 'Makelaarsland', pararius: 'Pararius', ikwilhuren: 'ikwilhuren.nu', rotsvast: 'Rotsvast', hoekstra: 'Hoekstra en van Eck', remax: 'RE/MAX', vanderlinden: 'Van der Linden', era: 'ERA', '123wonen': '123Wonen',
+  autoscout24: 'AutoScout24', marktplaats: 'Marktplaats', viabovag: 'ViaBOVAG', vanmossel: 'Van Mossel', broekhuis: 'Broekhuis', wensink: 'Wensink', poncenter: 'Pon Center', century: 'Century'};
+const bronNaam = b => BRONNAMEN[b] || cap(b);
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
@@ -36,8 +39,8 @@ const LOCAAL = p => {
   const j = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'fout ' + r.status); return r.json() };
   const qs = o => { const q = new URLSearchParams(); for (const [k, v] of Object.entries(o)) [].concat(v).forEach(x => q.append(k, x)); return q };
   return p === 'auto'
-    ? {zoek: o => j('/api/auto/zoek?' + qs(o)), facetten: o => j('/api/auto/facetten?' + qs(o)), een: k => j('/api/auto/auto?' + qs({id: k})), ververs: () => j('/api/auto/ververs', {method: 'POST'}), status: () => j('/api/auto/status')}
-    : {zoek: o => j('/api/zoek?' + qs(o)), facetten: () => j('/api/facetten'), een: k => j('/api/woning?' + qs({k})), ververs: () => j('/api/ververs', {method: 'POST'}), status: () => j('/api/status')};
+    ? {zoek: o => j('/api/auto/zoek?' + qs(o)), facetten: o => j('/api/auto/facetten?' + qs(o)), een: k => j('/api/auto/auto?' + qs({id: k})), ververs: () => j('/api/auto/ververs', {method: 'POST'}), status: () => j('/api/auto/status'), bronnen: () => j('/api/bronnen')}
+    : {zoek: o => j('/api/zoek?' + qs(o)), facetten: () => j('/api/facetten'), een: k => j('/api/woning?' + qs({k})), ververs: () => j('/api/ververs', {method: 'POST'}), status: () => j('/api/status'), bronnen: () => j('/api/bronnen')};
 };
 
 /* ---- locaties (PDOK, dienst van de overheid) ---- */
@@ -87,9 +90,10 @@ function ZR(C) {
   <section class="filters" id="filters" aria-label="Filters"><div class="mbar"><button class="btn line" id="fopen">${ic('sliders')}Filters<span class="num" id="fn" hidden></span></button><select id="sort2" aria-label="Sorteren">${C.sorteer.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
    <div class="fsheet"><div class="fhead">Filters<button class="sq" id="fx" aria-label="Filters sluiten">${ic('x')}</button></div><div class="fbody" id="fb"></div>
    <div class="ffoot"><button class="btn line" data-wis="alles">Wissen</button><button class="btn lime" id="ftoon">Toon resultaten</button></div></div></section>
-  <main id="res"><div class="chips" id="chips"></div><div class="bar"><p id="tel"></p><label>Sorteren <select id="sort">${C.sorteer.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label></div><div class="grid" id="grid"></div><nav class="pager" id="pager" aria-label="Pagina's"></nav></main>
-  <footer><div id="bron"></div><div>Niet elke site geeft het volledige aanbod vrij. Controleer prijs en gegevens altijd bij de aanbieder.</div></footer>
-  <dialog id="item" aria-label="Details"></dialog>`;
+  <main id="res"><div class="chips" id="chips"></div><div class="bar"><p id="tel"></p>${C.opKaart ? `<button class="btn line" id="kaartb" aria-pressed="false">${ic('map')}Kaart</button>` : ''}<label>Sorteren <select id="sort">${C.sorteer.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label></div><div id="kaartvak" hidden><div id="kaart"></div><p class="sub" id="kaartuit" role="status"></p></div><div class="grid" id="grid"></div><nav class="pager" id="pager" aria-label="Pagina's"></nav></main>
+  <div class="vbar" id="vbar" hidden><span id="vtel"></span><button class="btn lime" id="vtoon">Vergelijken</button><button class="link" id="vwis">Wissen</button></div>
+  <footer><div id="bron"></div><div><button class="link" id="statusb">Status per bron</button></div><div>Niet elke site geeft het volledige aanbod vrij. Controleer prijs en gegevens altijd bij de aanbieder.</div></footer>
+  <dialog id="item" aria-label="Details"></dialog><dialog id="extra"></dialog>`;
 
   /* ---- toestand en adresbalk ---- */
   const DELEN = C.filters.flatMap(f => f.delen.map(d => ({...d, f})));
@@ -195,6 +199,79 @@ function ZR(C) {
   }
   const telFav = () => { $('#favn').textContent = favs.size; $('#favn').hidden = !favs.size };
 
+  /* ---- vergelijken ---- */
+  const VGL = new Map(), extra = $('#extra');
+  const vbar = () => { $('#vbar').hidden = !VGL.size; document.body.classList.toggle('vgl-aan', !!VGL.size); $('#vtel').textContent = `${VGL.size} van 3 geselecteerd`; $('#vtoon').disabled = VGL.size < 2; $$('[data-vgl]').forEach(b => b.setAttribute('aria-pressed', VGL.has(b.dataset.vgl))) };
+  function wisselVgl(k, item) {
+    if (VGL.has(k)) VGL.delete(k); else if (VGL.size >= 3) toast('Je kunt er maximaal 3 vergelijken'); else VGL.set(k, item);
+    vbar();
+  }
+  const venster = (titel, inhoud) => { extra.setAttribute('aria-label', titel); extra.innerHTML = `<div class="sheet"><div class="ihead"><b>${titel}</b><button class="sq" data-xsluit aria-label="Sluiten">${ic('x')}</button></div><div class="xb">${inhoud}</div></div>`; if (!extra.open) extra.showModal(); document.body.classList.add('lock') };
+  const xdicht = () => { extra.close(); extra.innerHTML = ''; if (!dlg.open) document.body.classList.remove('lock') };
+  extra.addEventListener('cancel', e => { e.preventDefault(); xdicht() });
+  async function toonVgl() {
+    venster('Vergelijken', '<p class="hint">Laden…</p>');
+    const l = await Promise.all([...VGL].map(async ([k, i]) => ({k, i: await API.een(k).catch(() => null) || i})));
+    if (!extra.open) return;
+    const d = l.map(x => ({...x, c: C.kaart(x.i), d: C.detail(x.i)}));
+    const namen = [...new Set(d.flatMap(x => x.d.kern.filter(r => r[1]).map(r => r[0])))];
+    const waarde = (x, n) => x.d.kern.find(r => r[0] === n)?.[1] || '–';
+    const rij = (kop, cel) => `<tr><th scope="row">${kop}</th>${d.map(x => `<td>${cel(x)}</td>`).join('')}</tr>`;
+    venster('Vergelijken', `<div class="vtab"><table><thead><tr><td></td>${d.map(x => { const f = x.i.images?.[0] || x.i.image; return `<th scope="col">${f ? `<img src="${url(C.foto(f, 'kaart'))}" alt="">` : ''}<span>${esc(x.c.naam)}</span><small>${esc(x.c.sub)}</small></th>` }).join('')}</tr></thead><tbody>
+      ${rij('Prijs', x => `<b>${eur(x.i.price)}</b>`)}${namen.map(n => rij(n, x => esc(waarde(x, n)))).join('')}${rij('', x => x.d.links.slice(0, 1).map(a => `<a class="btn line" href="${url(a.url)}" rel="noreferrer">Bekijk${ic('out')}</a>`).join(''))}</tbody></table></div>`);
+  }
+
+  /* ---- status per bron ---- */
+  async function toonStatus() {
+    venster('Status per bron', '<p class="hint">Laden…</p>');
+    let r; try { r = await API.bronnen() } catch { return extra.open && venster('Status per bron', '<p class="hint">Het overzicht ophalen lukt nu niet.</p>') }
+    if (!extra.open) return;
+    const oud = Date.now() / 1000 - 48 * 3600, l = r.bronnen.sort((a, b) => a.soort.localeCompare(b.soort) || b.n - a.n);
+    venster('Status per bron', `<div class="vtab"><table class="stat"><thead><tr><th>Bron</th><th>Soort</th><th>Aantal</th><th>Laatst gezien</th></tr></thead><tbody>${l.map(b => `<tr><td>${esc(bronNaam(b.bron))}</td><td>${b.soort === 'auto' ? "Auto's" : 'Huizen'}</td><td>${nf(b.n)}</td><td>${b.laatst ? new Date(b.laatst * 1000).toLocaleString('nl-NL', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '–'}${b.laatst < oud ? ' <span class="tag sold">Niet recent</span>' : ''}</td></tr>`).join('')}</tbody></table></div><p class="hint">Database: ${nf(Math.round(r.db / 1048576))} MB van 500 MB (gratis abonnement).</p>`);
+  }
+
+  /* ---- kaartweergave ---- */
+  let kaartAan = false, K = null, laag = null, kseq = 0;
+  const LEAF = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet';
+  const leaflet = () => window.L ? Promise.resolve() : leaflet.p ||= new Promise((ok, fout) => {
+    const c = Object.assign(document.createElement('link'), {rel: 'stylesheet', href: LEAF + '.css', integrity: 'sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H', crossOrigin: ''});
+    const s = Object.assign(document.createElement('script'), {src: LEAF + '.js', integrity: 'sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH', crossOrigin: '', onload: ok, onerror: () => { leaflet.p = null; fout() }});
+    document.head.append(c, s);
+  });
+  const GEO = store.get('zr_geo', {});
+  const kaal2 = s => String(s || '').toLowerCase().replace(/^'s-gravenhage$/, 'den haag').replace(/^'s-hertogenbosch$/, 'den bosch').replace(/[^a-z0-9]/g, '');
+  async function punt(i) {
+    const sleutel = [i.address, i.postcode, i.city].join('|');
+    if (sleutel in GEO) return GEO[sleutel];
+    const u = new URL('https://api.pdok.nl/bzk/locatieserver/search/v3_1/free');
+    u.search = new URLSearchParams({q: [i.address, i.postcode, i.city].filter(Boolean).join(' '), fq: 'type:(adres OR weg OR postcode)', rows: 1, fl: 'centroide_ll,woonplaatsnaam'});
+    const d = (await (await fetch(u)).json()).response.docs[0];
+    const m = d && kaal2(d.woonplaatsnaam) === kaal2(i.city) && d.centroide_ll.match(/-?[\d.]+/g);
+    return GEO[sleutel] = m ? [+m[1], +m[0]] : 0;
+  }
+  async function tekenKaart() {
+    const n = ++kseq, vak = $('#kaartvak'); if (!C.opKaart) return;
+    vak.hidden = !kaartAan || !ITEMS.length; $('#kaartb').setAttribute('aria-pressed', kaartAan);
+    if (vak.hidden) return;
+    const uit = $('#kaartuit'); uit.textContent = 'Kaart laden…';
+    try { await leaflet() } catch { return uit.textContent = 'De kaart laden lukt nu niet.' }
+    if (n !== kseq) return;
+    if (!K) { K = window.L.map('kaart', {scrollWheelZoom: false}).setView([52.15, 5.3], 7); window.L.tileLayer('https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/{z}/{x}/{y}.png', {maxZoom: 19, attribution: 'Kaart: Kadaster'}).addTo(K); laag = window.L.layerGroup().addTo(K) }
+    laag.clearLayers(); K.invalidateSize();
+    const lijst = ITEMS.slice(), punten = [];
+    const p = await Promise.all(lijst.map(i => punt(i).catch(() => null)));
+    if (n !== kseq) return;
+    store.set('zr_geo', Object.fromEntries(Object.entries(GEO).slice(-1500)));
+    lijst.forEach((i, x) => {
+      if (!p[x]) return; punten.push(p[x]);
+      const el = document.createElement('button'); el.className = 'pop'; el.innerHTML = `<b>${eur(i.price)}</b><span>${esc(i.address || '')}, ${esc(i.city || '')}</span>`; el.onclick = () => toonItem(C.sleutel(i), i, true);
+      window.L.circleMarker(p[x], {radius: 9, color: '#07363c', weight: 2, fillColor: '#c9f25c', fillOpacity: 1}).bindPopup(el).addTo(laag);
+    });
+    if (punten.length) K.fitBounds(punten, {padding: [30, 30], maxZoom: 15});
+    const mis = lijst.length - punten.length;
+    uit.textContent = `${punten.length} van de ${lijst.length} woningen op deze pagina staan op de kaart.` + (mis ? ` Van ${mis} is het adres niet gevonden (bijvoorbeeld in het buitenland).` : '');
+  }
+
   /* ---- zoeken ---- */
   const skelet = () => Array(8).fill('<div class="card skel"><div class="pic"></div><div class="cb"><i style="width:50%;height:22px"></i><i style="width:80%"></i><i style="width:60%"></i></div></div>').join('');
   async function facetten() {
@@ -207,7 +284,7 @@ function ZR(C) {
   }
   async function zoek() {
     const n = ++seq; laatsteQ = adres();
-    const leeg = (i, h, p, k = '') => { ITEMS = []; $('#grid').innerHTML = `<div class="none">${ic(i)}<h2>${h}</h2><p>${p}</p>${k}</div>`; $('#pager').innerHTML = ''; $('#tel').textContent = '' };
+    const leeg = (i, h, p, k = '') => { ITEMS = []; kseq++; if (C.opKaart) $('#kaartvak').hidden = true; $('#grid').innerHTML = `<div class="none">${ic(i)}<h2>${h}</h2><p>${p}</p>${k}</div>`; $('#pager').innerHTML = ''; $('#tel').textContent = '' };
     if (S.fav) { $('#waar').textContent = 'Bewaard in deze browser' } else $('#waar').textContent = S.loc ? `Binnen ${S.straal || 10} km van ${S.loc}` : 'In heel Nederland';
     if (S.fav && !favs.size) { $('#tot').textContent = 'Nog geen favorieten'; return leeg('heart', 'Bewaar wat je mooi vindt', `Klik op het hartje bij een ${C.een} en je vindt die hier terug.`, `<button class="btn main" id="terug">Terug naar zoeken</button>`) }
     if (!ITEMS.length) $('#grid').innerHTML = skelet(); $('#grid').classList.add('busy');
@@ -230,7 +307,7 @@ function ZR(C) {
       $('#grid').innerHTML = ITEMS.map(kaart).join('');
       const weg = S.fav ? favs.size - r.totaal : 0;
       $('#tel').textContent = `${nf((p - 1) * r.per + 1)} tot ${nf(Math.min(p * r.per, r.totaal))} van ${nf(r.totaal)}` + (weg > 0 ? `. ${weg} niet meer beschikbaar` : '');
-      pager(p, pag);
+      pager(p, pag); tekenKaart();
     }
     $('#bron').innerHTML = `<b>Bronnen</b> ${Object.entries(r.per_bron || {}).map(([k, v]) => `${esc(C.bron(k))} (${nf(v)})`).join(', ')}` + (r.laatst ? `<br><b>Bijgewerkt</b> ${new Date(r.laatst * 1000).toLocaleString('nl-NL', {weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'})}` : '');
   }
@@ -245,7 +322,7 @@ function ZR(C) {
   function kaart(i, n) {
     const k = C.sleutel(i), c = C.kaart(i), foto = (i.images && i.images[0]) || i.image;
     const t = [c.status && `<span class="tag sold">${esc(c.status)}</span>`, nieuw(i) && '<span class="tag new">Nieuw</span>', daling(i) && '<span class="tag down">Prijs verlaagd</span>', gezien.has(k) && !nieuw(i) && '<span class="tag">Bekeken</span>'].filter(Boolean).join('');
-    return `<article class="card ${c.status ? 'sold' : ''}"><div class="pic">${ic(auto ? 'car' : 'home')}${foto ? `<img src="${url(C.foto(foto, 'kaart'))}" ${n > 3 ? 'loading="lazy"' : ''} alt="">` : ''}<div class="tags">${t}</div>${i.n_images > 1 ? `<span class="cam">${ic('cam')}${i.n_images}</span>` : ''}</div>${hart(k, 'heart')}
+    return `<article class="card ${c.status ? 'sold' : ''}"><div class="pic">${ic(auto ? 'car' : 'home')}${foto ? `<img src="${url(C.foto(foto, 'kaart'))}" ${n > 3 ? 'loading="lazy"' : ''} alt="">` : ''}<div class="tags">${t}</div>${i.n_images > 1 ? `<span class="cam">${ic('cam')}${i.n_images}</span>` : ''}</div>${hart(k, 'heart')}<button class="vgl" data-vgl="${esc(k)}" data-n="${n}" aria-pressed="${VGL.has(k)}">Vergelijk</button>
     <div class="cb">${prijsHtml(i)}<h2 class="name"><a href="${esc(adres(S, {id: k}))}" data-n="${n}">${esc(c.naam)}</a></h2><div class="sub clip" title="${esc(c.sub)}">${esc(c.sub)}</div><div class="facts">${c.feiten.filter(Boolean).map(x => `<span>${x}</span>`).join('')}</div><div class="cf">${c.voet}</div></div></article>`;
   }
   // foto die niet laadt: laat het pictogram zien in plaats van een kapot plaatje
@@ -273,6 +350,7 @@ function ZR(C) {
      <dl class="kv">${d.kern.filter(x => x[1]).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
      ${d.kenmerken?.length ? `<div><h3>Kenmerken</h3><div class="fl">${d.kenmerken.map(x => `<span>${esc(cap(x))}</span>`).join('')}</div></div>` : ''}
      ${oms ? `<div><h3>Omschrijving</h3><div class="desc ${oms.length > 700 ? 'cut' : ''}">${esc(oms)}</div>${oms.length > 700 ? '<button class="link" data-lees>Lees verder</button>' : ''}</div>` : ''}
+     ${i.prijzen?.length ? `<div><h3>Prijsverloop</h3><dl class="rows">${i.prijzen.map(p => `<div><dt>tot ${dag(p.t)}</dt><dd>${eur(p.p)}</dd></div>`).join('')}<div><dt>nu</dt><dd>${eur(i.price)}</dd></div></dl></div>` : ''}
      ${d.rijen.length ? `<div><h3>Overige gegevens</h3><dl class="rows">${d.rijen.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></div>` : ''}</div>
     <aside class="side">${prijsHtml(i)}${d.prijsnoot || ''}${c.status ? `<div class="gone">Status: ${esc(c.status.toLowerCase())}</div>` : ''}${daling(i) ? `<div class="drop">${eur(i.prev_price - i.price)} lager${i.price_changed ? ' sinds ' + dag(i.price_changed) : ''}</div>` : ''}
      ${links}${d.kaart ? `<a class="btn line" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.kaart)}" rel="noreferrer">${ic('map')}Op de kaart</a>` : ''}
@@ -319,6 +397,12 @@ function ZR(C) {
     if (!b('.menu')) savOpen(false);
     if (open && !smal() && !b('.dd') && t.isConnected) klap(open, false);
     if (x = b('[data-hart]')) return wisselHart(x.dataset.hart);
+    if (x = b('[data-vgl]')) return wisselVgl(x.dataset.vgl, ITEMS[x.dataset.n]);
+    if (b('#vwis')) { VGL.clear(); return vbar() }
+    if (b('#vtoon')) return toonVgl();
+    if (b('#statusb')) return toonStatus();
+    if (t === extra || b('[data-xsluit]')) return xdicht();
+    if (b('#kaartb')) { kaartAan = !kaartAan; return tekenKaart() }
     if (x = b('.name a')) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); const i = ITEMS[x.dataset.n]; return toonItem(C.sleutel(i), i, true) }
     if (x = b('.dd>button')) return klap(x.parentElement, !x.parentElement.classList.contains('open'));
     if (b('[data-dicht]')) return klap(open, false, true);

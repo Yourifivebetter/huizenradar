@@ -1,7 +1,7 @@
 /* Huizenpagina: filters, kaart en details. De motor staat in app.js. */
 'use strict';
 {
-const BRON = {huislijn: 'Huislijn', makelaarsland: 'Makelaarsland', pararius: 'Pararius', ikwilhuren: 'ikwilhuren.nu', rotsvast: 'Rotsvast', hoekstra: 'Hoekstra en van Eck', remax: 'RE/MAX', vanderlinden: 'Van der Linden', era: 'ERA', '123wonen': '123Wonen'}, bron = b => BRON[b] || cap(b);
+const bron = bronNaam;
 // De bronnen schrijven hetzelfde type op veel manieren; hier wordt dat één nette lijst.
 const TYPES = [
   ['Huizen', 'Eengezinswoning', /^(eengezinswoning|woonhuis|woning|dubbel woonhuis)$/], ['Huizen', 'Tussenwoning', /tussenwoning|geschakeld|schakelwoning/], ['Huizen', 'Hoekwoning', /hoekwoning|eindwoning/],
@@ -21,7 +21,7 @@ const m2 = n => nf(n) + ' m²', plus = [['1', '1+'], ['2', '2+'], ['3', '3+'], [
 const OVER = /^(WoonOpp|PerceelOpp|TotAantalKamers|AantalSlaapkamers|AantalBadkamers|Bouwjaar|EPAAdvies|HoofdType|Woontype|VON)$/;
 
 const PAGINA = {
-  soort: 'huizen', een: 'woning', meer: 'woningen', favKey: 'favs', bron, sleutel: i => i.dkey,
+  soort: 'huizen', opKaart: true, een: 'woning', meer: 'woningen', favKey: 'favs', bron, sleutel: i => i.dkey,
   titel: (S, n) => (S.offer === 'huur' ? 'huurwoning' : 'koopwoning') + (n === 1 ? '' : 'en'),
   hero: `<div class="seg" role="radiogroup" aria-label="Aanbod"><label><input type="radio" name="offer" value="koop" checked>Koop</label><label id="huur"><input type="radio" name="offer" value="huur">Huur</label></div>`,
   sorteer: [['nieuw', 'Nieuwste eerst'], ['prijs_op', 'Prijs laag naar hoog'], ['prijs_af', 'Prijs hoog naar laag'], ['ppm2', 'Laagste prijs per m²'], ['m2_af', 'Grootste eerst']],
@@ -46,7 +46,7 @@ const PAGINA = {
   detail: i => { const pm = i.offer === 'koop' && i.price && i.living_area ? Math.round(i.price / i.living_area) : 0, br = i.bronnen || [{bron: i.source, url: i.url}], verschil = new Set(br.map(b => b.prijs)).size > 1; return {
     kern: [['Woonoppervlakte', i.living_area && m2(i.living_area)], ['Perceel', i.plot_area && m2(i.plot_area)], ['Kamers', i.rooms], ['Slaapkamers', i.bedrooms], ['Badkamers', i.bathrooms], ['Bouwjaar', i.year_built], ['Energielabel', LBL(i.energy)], ['Soort', typeNaam(i.ptype)]],
     kenmerken: (i.features || []).filter(x => !STATUS.includes(x)),
-    rijen: Object.entries(i.details || {}).filter(([k, v]) => k !== 'opgehaald' && !OVER.test(k) && v !== null && typeof v !== 'object' && !/^((null|anders|n\.v\.t\.?|maak een keuze)\s*)*$/i.test(String(v))).map(([k, v]) => [cap(k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase()).replace(/\bcv/gi, 'cv'), v === true || v === 'true' ? 'Ja' : v === false || v === 'false' ? 'Nee' : v]),
+    rijen: Object.entries(i.details || {}).filter(([k, v]) => k !== 'opgehaald' && k !== 'v' && !OVER.test(k) && v !== null && typeof v !== 'object' && !/^((null|anders|n\.v\.t\.?|maak een keuze)\s*)*$/i.test(String(v))).map(([k, v]) => [cap(k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase()).replace(/\bcv/gi, 'cv'), v === true || v === 'true' ? 'Ja' : v === false || v === 'false' ? 'Nee' : v]),
     prijsnoot: pm ? `<p class="sub">€ ${nf(pm)} per m²</p>` : '', kaart: [i.address, i.postcode, i.city].filter(Boolean).join(' '),
     links: br.map(b => ({url: b.url, tekst: `Bekijk op ${bron(b.bron)}${verschil && b.prijs ? ', ' + eur(b.prijs) : ''}`})) } }
 };

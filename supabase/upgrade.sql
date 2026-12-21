@@ -102,4 +102,11 @@ revoke all on function public.bron_status(), public.markeer_dubbel(), public.pri
 grant execute on function public.bron_status() to authenticated;
 grant execute on function public.markeer_dubbel(), public.refresh_car_stats() to service_role;
 
+-- verversen mag bij de nachtelijke synchronisatie langer duren dan 8 seconden
+alter function public.refresh_car_stats() set statement_timeout = '120s';
+-- index voor filteren met de dubbelcontrole erbij (vervangt i_cars_cover)
+create index if not exists i_cars_cover2 on public.cars (make, model, fuel, transmission, seller_type, price, mileage, year, power_hp, price_label, lat, lon)
+  include (source, ext_id, first_seen, month, prev_price, dubbel);
+drop index if exists public.i_cars_cover;
+
 select public.refresh_car_stats();

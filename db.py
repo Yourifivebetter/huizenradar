@@ -29,7 +29,7 @@ def dedupe_key(l):
     city = re.sub(r"[^a-z0-9]", "", (l.get("city") or "").lower())
     city = CITY_ALIAS.get(city, city)
     addr = re.sub(r"[^a-z0-9]", "", (l.get("address") or "").lower())
-    return f"{city}|{addr}" if city and addr else f"{l['source']}|{l['ext_id']}"
+    return f"{city}|{addr}" if city and re.search(r"\d", addr) else f"{l['source']}|{l['ext_id']}"
 
 def fix_up():
     """Provincie aanvullen vanuit andere advertenties in dezelfde plaats; sleutels herberekenen."""

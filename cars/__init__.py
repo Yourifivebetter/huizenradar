@@ -15,6 +15,22 @@ def init():
             price_label TEXT, images TEXT, details TEXT, prev_price INTEGER, price_changed REAL, first_seen REAL, last_seen REAL,
             PRIMARY KEY(source, ext_id))""")
         c.execute("CREATE INDEX IF NOT EXISTS i_cars_make ON cars(make, model)")
+        have = {r["name"] for r in c.execute("PRAGMA table_info(cars)")}
+        for col, typ in (("dubbel", "INTEGER NOT NULL DEFAULT 0"), ("sites", "INTEGER NOT NULL DEFAULT 1")):
+            if col not in have: c.execute(f"ALTER TABLE cars ADD COLUMN {col} {typ}")
+
+def markeer_dubbel():
+    """Zelfde merk, bouwjaar, kilometerstand en prijs op verschillende sites: maar een keer tonen (online doet Supabase dit)."""
+    init()
+    with db.conn() as c:
+        c.execute("UPDATE cars SET dubbel=0, sites=1 WHERE dubbel OR sites>1")
+        rows = c.execute("""SELECT source, ext_id, rn, a<>z AS meer FROM (
+              SELECT source, ext_id, row_number() OVER w AS rn, min(source) OVER g AS a, max(source) OVER g AS z
+              FROM cars WHERE mileage>1000 AND price IS NOT NULL AND make IS NOT NULL AND year IS NOT NULL
+              WINDOW g AS (PARTITION BY lower(make), year, mileage, price),
+                     w AS (PARTITION BY lower(make), year, mileage, price ORDER BY length(images) DESC, source, ext_id)) WHERE a<>z""").fetchall()
+        c.executemany("UPDATE cars SET dubbel=?, sites=? WHERE source=? AND ext_id=?",
+                      [(int(r["rn"] > 1), 2 if r["rn"] == 1 else 1, r["source"], r["ext_id"]) for r in rows])
 
 def upsert(rows):
     if not rows: return
@@ -70,6 +86,7 @@ def refresh(only=None, full=False):
             report[name] = f"{n} auto's"; print(f"[{name}] klaar: {n} auto's", flush=True)
         except Exception as e:
             traceback.print_exc(); report[name] = f"FOUT: {e}"; print(f"[{name}] FOUT: {e}", flush=True)
+    markeer_dubbel()
     STATUS.update(bezig=None)
     return report
 

@@ -12,9 +12,28 @@ const HASH = location.hash.slice(1); // lezen voordat Supabase hem opruimt
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const rpc = async (f, a) => { const {data, error} = await sb.rpc(f, a); if (error) throw error; return data };
 window.ZR_API = soort => soort === 'auto'
-  ? {zoek: p => rpc('zoek_auto', {p}), facetten: p => rpc('facetten_auto', {p}), een: k => rpc('auto', {k}), uit}
-  : {zoek: p => rpc('zoek', {p}), facetten: () => rpc('facetten'), een: k => rpc('woning', {k}), uit};
+  ? {zoek: p => rpc('zoek_auto', {p}), facetten: p => rpc('facetten_auto', {p}), een: k => rpc('auto', {k}), bronnen: () => rpc('bron_status'), uit}
+  : {zoek: p => rpc('zoek', {p}), facetten: () => rpc('facetten'), een: k => rpc('woning', {k}), bronnen: () => rpc('bron_status'), uit};
 async function uit() { await sb.auth.signOut(); location.href = location.pathname }
+
+// Favorieten en bewaarde zoekopdrachten horen bij het account: op elk apparaat hetzelfde.
+const SYNC = ['favs', 'carfavs', 'zr_bewaard_huizen', 'zr_bewaard_auto'], lokaal = store.set;
+let wie = null;
+const bewaar = (naam, waarde) => sb.from('voorkeuren').upsert({user_id: wie, naam, waarde}).then(({error}) => { if (error) console.warn('niet gesynchroniseerd', error.message) });
+store.set = (k, v) => { lokaal(k, v); if (wie && SYNC.includes(k)) bewaar(k, v) };
+async function haalVoorkeuren(id) {
+  const {data, error} = await sb.from('voorkeuren').select('naam, waarde');
+  if (error) throw error;
+  const op = new Map(data.map(r => [r.naam, r.waarde])), eigenaar = store.get('zr_eigenaar', null);
+  wie = id;
+  for (const k of SYNC) {
+    const hier = store.get(k, []), daar = op.get(k);
+    if (daar !== undefined) lokaal(k, daar);                       // de database is leidend
+    else if (hier.length && (!eigenaar || eigenaar === id)) bewaar(k, hier); // eerste keer: wat al in deze browser stond meenemen
+    else if (eigenaar && eigenaar !== id) lokaal(k, []);           // iemand anders logt in op deze computer
+  }
+  lokaal('zr_eigenaar', id);
+}
 
 const NL = {'Invalid login credentials': 'E-mail of wachtwoord klopt niet.', 'Email not confirmed': 'Bevestig eerst je e-mail via de link die we je stuurden.', 'User already registered': 'Dit e-mailadres heeft al een account. Log in of kies "Wachtwoord vergeten?".', 'Password should be at least 6 characters.': 'Kies een wachtwoord van minimaal 8 tekens.', 'New password should be different from the old password.': 'Kies een ander wachtwoord dan je oude.'};
 const nl = m => NL[m] || (/rate limit|security purposes/i.test(m) ? 'Te veel pogingen in korte tijd. Probeer het later opnieuw.' : /fetch/i.test(m) ? 'Geen verbinding. Controleer je internet en probeer het opnieuw.' : m);
@@ -29,7 +48,14 @@ function zetMode(m) {
 }
 $$('[data-m]').forEach(b => b.onclick = () => zetMode(b.dataset.m)); zetMode('login');
 let start; window.ZR_START = f => { start = f; if (gestart) f() };
-function binnen() { root.classList.remove('boot', 'anon'); if (!gestart) { gestart = true; start?.() } }
+let bezig = false;
+async function binnen() {
+  if (gestart || bezig) { if (gestart) root.classList.remove('boot', 'anon'); return }
+  bezig = true;
+  try { const {data} = await sb.auth.getSession(); await Promise.race([haalVoorkeuren(data.session.user.id), new Promise(r => setTimeout(r, 4000))]) }
+  catch (e) { console.warn('voorkeuren niet geladen', e.message) }
+  root.classList.remove('boot', 'anon'); gestart = true; bezig = false; start?.();
+}
 $('#lf').onsubmit = async e => {
   e.preventDefault(); const err = $('#err'), info = $('#info'), knop = $('#lb'); err.textContent = info.textContent = '';
   const email = $('#em').value.trim(), password = $('#pw').value, here = location.origin + location.pathname;
