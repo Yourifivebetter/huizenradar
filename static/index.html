@@ -16,6 +16,13 @@ aside h3{font:600 12px system-ui;text-transform:uppercase;letter-spacing:1px;col
 input[type=number],select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg label{flex:1;text-align:center;padding:8px;cursor:pointer;background:#fff}
 .seg input{display:none}.seg input:checked+span{font-weight:700}.seg label:has(input:checked){background:var(--green);color:#fff}
+details.dd{border:1px solid var(--line);border-radius:10px;margin:8px 0;background:#fff}.dd.on{border-color:var(--ink)}
+.dd summary{list-style:none;display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;min-height:42px;font:600 12px system-ui;text-transform:uppercase;letter-spacing:1px;color:var(--mute)}.dd summary::-webkit-details-marker{display:none}
+.dd summary::after{content:'▾';font-size:14px}.dd[open] summary::after{content:'▴'}
+.dd summary em{font:normal 14px system-ui;text-transform:none;letter-spacing:0;color:var(--ink);margin-left:auto;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#f .dd .chips{display:block;max-height:240px;overflow:auto;padding:4px 8px 8px;border-top:1px solid var(--line);-webkit-overflow-scrolling:touch}
+#f .dd .chips label{display:flex;align-items:center;gap:10px;border:0;border-radius:6px;padding:6px;background:none;font-size:15px;min-height:40px;color:var(--ink)}
+#f .dd .chips label:has(input:checked){background:none;color:var(--ink);font-weight:600}#f .dd .chips input{display:inline-block;width:18px;height:18px;flex:none;margin:0}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{border:1px solid var(--line);border-radius:16px;padding:3px 11px;cursor:pointer;background:#fff;font-size:13px}
 .chips label:has(input:checked){background:var(--ink);color:#fff;border-color:var(--ink)}.chips input{display:none}
 .bar{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}.bar b{font:600 20px Georgia,serif}.bar .sp{flex:1}.bar small{color:var(--mute)}
@@ -187,11 +194,15 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(!$('#modal').classList.contains('on'))return;if(e.key=='Escape')closeModal();if(e.key=='ArrowRight')showImg(G.k+1);if(e.key=='ArrowLeft')showImg(G.k-1)});
 let tx=null;document.addEventListener('touchstart',e=>{tx=e.target.closest('#modal .main')?e.touches[0].clientX:null},{passive:true});
 document.addEventListener('touchend',e=>{if(tx==null)return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>50)showImg(G.k+(d<0?1:-1));tx=null});
+function mkDD(){document.querySelectorAll('#f .chips[data-k]').forEach(c=>{if(c.parentElement.tagName==='DETAILS')return;const h=c.previousElementSibling,d=document.createElement('details'),s=document.createElement('summary');d.className='dd';s.innerHTML='<b>'+h.textContent+'</b><em>Alle</em>';h.replaceWith(d);d.append(s,c)})}
+function ddSum(){document.querySelectorAll('#f details.dd').forEach(d=>{const n=[...d.querySelectorAll('input:checked')].map(i=>i.value);d.querySelector('em').textContent=!n.length?'Alle':n.length<3?n.join(', '):n.length+' gekozen';d.classList.toggle('on',n.length>0)})}
+mkDD();document.addEventListener('change',e=>{if(e.target.closest('#f .dd'))ddSum()});
 async function init(){
   const fx=await (await fetch('/api/facetten')).json();
   const hr=document.querySelector('[name=offer][value=huur]');if(hr)hr.closest('label').style.display=(fx.aanbod||[]).includes('huur')?'':'none';
-  document.querySelectorAll('.chips').forEach(c=>c.innerHTML=(fx[c.dataset.k]||[]).map(v=>`<label><input type=checkbox value="${v}">${v}</label>`).join(''));
-  zoek();localStorage.visit=Date.now();
+  const E=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  document.querySelectorAll('#f .chips').forEach(c=>{const on=new Set([...c.querySelectorAll('input:checked')].map(i=>i.value));c.innerHTML=(fx[c.dataset.k]||[]).map(v=>`<label><input type=checkbox value="${E(v)}"${on.has(String(v))?' checked':''}>${E(v)}</label>`).join('')});
+  ddSum();zoek();localStorage.visit=Date.now();
 }
 let t;document.addEventListener('input',e=>{if(!e.target.closest('#f,header,.bar'))return;pagina=1;clearTimeout(t);t=setTimeout(zoek,250)});
 document.addEventListener('click',e=>{
@@ -201,7 +212,7 @@ document.addEventListener('click',e=>{
 });
 $('#ftoggle').onclick=()=>document.body.classList.add('fopen');$('#fclose').onclick=$('#scrim').onclick=()=>{document.body.classList.remove('fopen');scrollTo(0,0)};
 $('#fav').onclick=()=>{onlyFav=!onlyFav;$('#fav').style.background=onlyFav?'#fff3':'';zoek()};
-$('#reset').onclick=()=>{document.querySelectorAll('#f input[type=number],#f select').forEach(e=>e.value='');document.querySelectorAll('.chips input').forEach(i=>i.checked=false);$('#verlaagd').checked=false;pagina=1;zoek()};
+$('#reset').onclick=()=>{const q=$('#q')||$('#plaats');if(q)q.value='';if(typeof onlyFav!=='undefined'&&onlyFav){onlyFav=false;$('#fav').style.background=''}document.querySelectorAll('#f input[type=number],#f select').forEach(e=>e.value='');document.querySelectorAll('.chips input').forEach(i=>i.checked=false);$('#verlaagd').checked=false;pagina=1;ddSum();zoek()};
 $('#ververs').onclick=async()=>{await fetch('/api/ververs',{method:'POST'});poll()};
 let pt;async function poll(){clearTimeout(pt);const s=await (await fetch('/api/status')).json();
  if(s.bezig){$('#ververs').textContent='Bezig… '+s.aantal;pt=setTimeout(()=>{poll();zoek()},8000)}
