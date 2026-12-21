@@ -31,13 +31,18 @@ def upsert(rows):
             r["images"] = json.dumps(r.get("images") or [], ensure_ascii=False); r["details"] = json.dumps(r.get("details") or {}, ensure_ascii=False)
             c.execute(f"INSERT OR REPLACE INTO cars({','.join(COLS)}) VALUES({','.join('?'*len(COLS))})", [r.get(k) for k in COLS])
 
-_CANON = {}
+_CANON = {}; _CANONM = {}
 def _norm(r, c):
-    """Schrijfwijze gelijktrekken (SEAT/Seat, MINI/Mini) en onzinwaarden leegmaken, zodat filters niet dubbel zijn."""
+    """Schrijfwijze van merk/model gelijktrekken (AUDI/Audi, Xc60/XC60) en onzinwaarden leegmaken, zodat filters niet dubbel zijn.
+    Voorkeur: de schrijfwijze van AutoScout24/Marktplaats (ViaBOVAG schrijft merken in hoofdletters en modellen in Title-case)."""
     if not _CANON:
-        for row in c.execute("SELECT make, COUNT(*) n FROM cars WHERE make IS NOT NULL GROUP BY make ORDER BY n ASC"): _CANON[row["make"].lower()] = row["make"]   # meest voorkomende schrijfwijze wint
+        for row in c.execute("SELECT make, SUM(source!='viabovag') nn, COUNT(*) n FROM cars WHERE make IS NOT NULL GROUP BY make ORDER BY nn ASC, n ASC"): _CANON[row["make"].lower()] = row["make"]
+        for row in c.execute("SELECT make, model, SUM(source!='viabovag') nn, COUNT(*) n FROM cars WHERE model IS NOT NULL GROUP BY make, model ORDER BY nn ASC, n ASC"): _CANONM[(row["make"].lower(), row["model"].lower())] = row["model"]
     m = r.get("make")
-    if m: r["make"] = _CANON.setdefault(m.lower(), m)
+    if m:
+        if m.isupper() and len(m) > 3 and m.lower() not in _CANON: m = m.title()
+        r["make"] = _CANON.setdefault(m.lower(), m)
+        if r.get("model"): r["model"] = _CANONM.setdefault((r["make"].lower(), r["model"].lower()), r["model"])
     if r.get("price") is not None and r["price"] < 500: r["price"] = None
     if r.get("mileage") is not None and (r["mileage"] < 0 or r["mileage"] > 1500000): r["mileage"] = None
     if r.get("power_hp") is not None and r["power_hp"] < 5: r["power_hp"] = None; r["power_kw"] = None
