@@ -123,6 +123,7 @@ const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const MULTI=['type','provincie','label','kenmerk','bron','favs'];
 const obj=p=>{const o={};for(const [k,v] of p){MULTI.includes(k)?(o[k]=o[k]||[]).push(v):o[k]=v}return o};
 const $=s=>document.querySelector(s), eur=n=>n?'€ '+n.toLocaleString('nl-NL'):'Prijs op aanvraag';
+const BN=b=>({huislijn:'Huislijn',makelaarsland:'Makelaarsland',pararius:'Pararius'}[b]||b);
 const LAB={A:'#2e8b57',B:'#6aa84f',C:'#b5c334',D:'#e0b72f',E:'#e08a2f',F:'#d65a2f',G:'#b8302f'};
 let pagina=1, favs=new Set(JSON.parse(localStorage.favs||'[]')), onlyFav=false, lastVisit=+localStorage.visit||0;
 const grad=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return `linear-gradient(135deg,hsl(${h} 35% 38%),hsl(${(h+50)%360} 40% 28%))`};
@@ -142,7 +143,7 @@ async function zoek(){
   const {data:r,error}=await sb.rpc('zoek',{p:obj(params())});if(error){$('#grid').innerHTML='<div class="empty">Fout: '+esc(error.message)+'</div>';return}
   let items=r.items;
   $('#tot').textContent=r.totaal.toLocaleString('nl-NL')+' woningen';
-  const pb=Object.entries(r.per_bron||{}).map(([k,v])=>`${esc(k)} ${v.toLocaleString('nl-NL')}`).join(' · ');
+  const pb=Object.entries(r.per_bron||{}).map(([k,v])=>`${esc(BN(k))} ${v.toLocaleString('nl-NL')}`).join(' · ');
   const lt=r.laatst?new Date(r.laatst*1000).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
   $('#ontd').innerHTML=`${r.ruw-r.totaal} dubbele samengevoegd · bijgewerkt ${esc(lt)}<br>bronnen: ${pb} <span title="Niet elke site geeft zijn volledige aanbod vrij; dit is wat we automatisch en toegestaan kunnen ophalen.">ⓘ gedeeltelijk aanbod</span>`;
   ITEMS=items;$('#grid').innerHTML=items.length?items.map(card).join(''):'<div class="empty">Niets gevonden — verruim je filters.</div>';
@@ -164,7 +165,7 @@ function card(i,n){
   <div class="addr">${esc(i.address)}</div><div class="sub">${esc(i.postcode||'')} ${esc(i.city)}${i.province?' · '+esc(i.province):''}</div>
   <div class="facts"><span>${i.living_area||'?'} m²</span>${i.plot_area?`<span>perceel ${i.plot_area} m²</span>`:''}<span>${i.rooms||'?'} kamers</span><span>${i.bedrooms||'?'} slpk</span>${i.year_built?`<span>${i.year_built}</span>`:''}${i.energy?`<span class="lab" style="background:${LAB[i.energy[0]]||'#999'}">${esc(i.energy)}</span>`:''}${m2&&i.offer=='koop'?`<span>€${m2.toLocaleString('nl-NL')}/m²</span>`:''}</div>
   <div class="sub">${i.features.map(esc).join(' · ')}</div>
-  <div class="srcs">op ${i.bronnen.length} ${i.bronnen.length>1?'sites':'site'}: ${i.bronnen.map(b=>`<a class="${i.bronnen.length>1&&b.prijs==low?'low':''}" href="${url(b.url)}" target="_blank" rel="noopener noreferrer" title="${esc(eur(b.prijs))}">${esc(b.bron)}</a>`).join('')}</div></div></article>`;
+  <div class="srcs">op ${i.bronnen.length} ${i.bronnen.length>1?'sites':'site'}: ${i.bronnen.map(b=>`<a class="${i.bronnen.length>1&&b.prijs==low?'low':''}" href="${url(b.url)}" target="_blank" rel="noopener noreferrer" title="${esc(eur(b.prijs))}">${esc(BN(b.bron))}</a>`).join('')}</div></div></article>`;
 }
 /* ---------- detailvenster ---------- */
 const SKIP=new Set(['WoonOpp','PerceelOpp','TotAantalKamers','AantalSlaapkamers','AantalBadkamers','Bouwjaar','BouwjaarCV','EPAAdvies','HoofdType','Woontype']);
@@ -191,7 +192,7 @@ function renderModal(i){const imgs=(i.images&&i.images.length?i.images:(i.image?
    ${i.description?`<div><h3 style="margin:0 0 6px">Omschrijving</h3><div class="desc">${esc(i.description)}</div></div>`:''}
    ${det.length?`<div><h3 style="margin:0 0 6px">Kenmerken</h3><div class="dtab">${det.map(([a,b])=>`<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}</div></div>`:''}
    ${imgs.length<=1?'<div class="meta">📷 Meer foto\'s en alle details staan bij de aanbieder. Gebruik de knop hieronder.</div>':''}
-   <div class="mact">${i.bronnen.map((b,x)=>`<a class="${x?'alt':''}" href="${url(b.url)}" target="_blank" rel="noopener noreferrer">Bekijk op ${esc(b.bron)}${b.prijs?' ('+esc(eur(b.prijs))+')':''} ↗</a>`).join('')}
+   <div class="mact">${i.bronnen.map((b,x)=>`<a class="${x?'alt':''}" href="${url(b.url)}" target="_blank" rel="noopener noreferrer">Bekijk op ${esc(BN(b.bron))}${b.prijs?' ('+esc(eur(b.prijs))+')':''} ↗</a>`).join('')}
     <a class="alt" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener noreferrer">Op de kaart ↗</a><button data-fav="${esc(i.dkey)}">${favs.has(i.dkey)?'♥ In favorieten':'♡ Favoriet'}</button></div>
    ${imgs.length<=1?'<div class="meta">Meer foto’s en de volledige advertentie staan bij de bron hierboven.</div>':''}
    <div class="meta">Eerst gezien: ${new Date(i.first_seen*1000).toLocaleDateString('nl-NL')}</div></div></div>`;
@@ -234,7 +235,7 @@ async function init(){
   const {data:fx}=await sb.rpc('facetten');
   const hr=document.querySelector('[name=offer][value=huur]');if(hr)hr.closest('label').style.display=(fx.aanbod||[]).includes('huur')?'':'none';
   const E=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  document.querySelectorAll('#f .chips').forEach(c=>{const on=new Set([...c.querySelectorAll('input:checked')].map(i=>i.value));c.innerHTML=(fx[c.dataset.k]||[]).map(v=>`<label><input type=checkbox value="${E(v)}"${on.has(String(v))?' checked':''}>${E(v)}</label>`).join('')});
+  document.querySelectorAll('#f .chips').forEach(c=>{const on=new Set([...c.querySelectorAll('input:checked')].map(i=>i.value));c.innerHTML=(fx[c.dataset.k]||[]).map(v=>`<label><input type=checkbox value="${E(v)}"${on.has(String(v))?' checked':''}>${E(c.dataset.k==='bron'?BN(v):v)}</label>`).join('')});
   ddSum();zoek();localStorage.visit=Date.now();
 }
 let t;document.addEventListener('input',e=>{if(!e.target.closest('#f,header,.bar')||e.target.id==='loc')return;pagina=1;clearTimeout(t);t=setTimeout(zoek,250)});
