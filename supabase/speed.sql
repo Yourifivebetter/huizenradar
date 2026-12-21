@@ -5,3 +5,5 @@
 -- 4. indexen: i_cars_s_* (sortering) en i_cars_cover (index-only filteren); plan_cache_mode = force_custom_plan op zoek_auto/facetten_auto.
 -- 5. cars.zoek (gegenereerde lowercase zoektekst): vervangt de ilike-keten (die bij NULL-variant alles liet matchen: ViaBOVAG) in zoek_auto.
 -- 6. alter table cars/listings set (toast_tuple_target = 128); vacuum full.
+-- 7. zoek (huizen): smalle CTE f (source, ext_id, dkey, price, living_area, first_seen), volledige rijen alleen voor de 24 getoonde woningen; plan_cache_mode = force_custom_plan.
+--    Openen van de huizenpagina: 3,3 s -> 0,4 s.

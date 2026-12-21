@@ -33,7 +33,7 @@ declare
   tot int; ruw int; nbronnen int; items jsonb; laatst double precision; perbron jsonb;
 begin
   with f as (
-    select l.* from listings l where
+    select l.source, l.ext_id, l.dkey, l.price, l.living_area, l.first_seen from listings l where
       (p->>'offer' is null or l.offer = p->>'offer')
       and (p->>'prijs_min' is null or l.price >= (p->>'prijs_min')::numeric)
       and (p->>'prijs_max' is null or l.price <= (p->>'prijs_max')::numeric)
@@ -80,7 +80,7 @@ begin
     -- alleen de 24 getoonde woningen; zonder omschrijving, kenmerken en alle foto's (lichte lijst)
     select g.gk, g.source, g.url, g.price, g.prev_price, g.price_changed, g.images, g.image,
            (to_jsonb(g) - 'description' - 'details' - 'images' - 'gk') as lj
-    from g join pp on pp.gk = g.gk
+    from (select g0.gk, l2.* from g g0 join pp p0 on p0.gk = g0.gk join listings l2 on l2.source = g0.source and l2.ext_id = g0.ext_id) g join pp on pp.gk = g.gk
   )
   select (select count(*) from f), (select count(*) from af), (select count(distinct source) from listings),
     (select max(last_seen) from listings),
