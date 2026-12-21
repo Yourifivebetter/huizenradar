@@ -21,6 +21,7 @@ def upsert(rows):
     now = time.time()
     with db.conn() as c:
         for r in rows:
+            _norm(r, c)
             old = c.execute("SELECT first_seen, price, prev_price, price_changed FROM cars WHERE source=? AND ext_id=?", (r["source"], r["ext_id"])).fetchone()
             r["first_seen"] = old["first_seen"] if old else now
             r["last_seen"] = now
@@ -29,6 +30,18 @@ def upsert(rows):
                 r["prev_price"], r["price_changed"] = old["price"], now
             r["images"] = json.dumps(r.get("images") or [], ensure_ascii=False); r["details"] = json.dumps(r.get("details") or {}, ensure_ascii=False)
             c.execute(f"INSERT OR REPLACE INTO cars({','.join(COLS)}) VALUES({','.join('?'*len(COLS))})", [r.get(k) for k in COLS])
+
+_CANON = {}
+def _norm(r, c):
+    """Schrijfwijze gelijktrekken (SEAT/Seat, MINI/Mini) en onzinwaarden leegmaken, zodat filters niet dubbel zijn."""
+    if not _CANON:
+        for row in c.execute("SELECT make, COUNT(*) n FROM cars WHERE make IS NOT NULL GROUP BY make ORDER BY n ASC"): _CANON[row["make"].lower()] = row["make"]   # meest voorkomende schrijfwijze wint
+    m = r.get("make")
+    if m: r["make"] = _CANON.setdefault(m.lower(), m)
+    if r.get("price") is not None and r["price"] < 500: r["price"] = None
+    if r.get("mileage") is not None and (r["mileage"] < 0 or r["mileage"] > 1500000): r["mileage"] = None
+    if r.get("power_hp") is not None and r["power_hp"] < 5: r["power_hp"] = None; r["power_kw"] = None
+    if r.get("fuel") == "CNG": r["fuel"] = "Gecomprimeerd aardgas"
 
 def prune(source, before):
     with db.conn() as c: c.execute("DELETE FROM cars WHERE source=? AND last_seen < ?", (source, before))

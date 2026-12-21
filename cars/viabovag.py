@@ -6,7 +6,7 @@ from bs4 import BeautifulSoup
 UA = {"User-Agent": "Mozilla/5.0 (compatible; Huizenradar/1.0; persoonlijk gebruik)"}
 BASE = "https://www.viabovag.nl"
 FUELS = {"Benzine": "Benzine", "Diesel": "Diesel", "Elektrisch": "Elektrisch", "Plug-in hybride": "Elektro/Benzine", "Hybride": "Elektro/Benzine", "Hybride benzine": "Elektro/Benzine",
-         "Hybride diesel": "Elektro/Diesel", "LPG": "LPG", "CNG": "CNG", "Waterstof": "Waterstof"}
+         "Hybride diesel": "Elektro/Diesel", "LPG": "LPG", "CNG": "Gecomprimeerd aardgas", "Waterstof": "Waterstof"}
 
 def _get(url):
     for i in range(3):
