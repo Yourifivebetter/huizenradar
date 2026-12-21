@@ -1,9 +1,13 @@
 name: ViaBOVAG volledig ophalen
 on:
   workflow_dispatch:
-concurrency: viabovag-volledig
+concurrency: viabovag-volledig   # eigen groep: anders verdringt deze lange ronde de nachtrun uit de wachtrij
 jobs:
   ophalen:
+    strategy:
+      max-parallel: 1          # na elkaar: de site niet zwaarder belasten
+      fail-fast: false
+      matrix: { deel: [1, 2, 3, 4] }
     runs-on: ubuntu-latest
     timeout-minutes: 340
     env:
@@ -11,12 +15,16 @@ jobs:
       SUPABASE_URL: https://mvtygleygtfepwrdlfss.supabase.co
       SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       ALLEEN_AUTO: viabovag
-      GEEN_OPRUIMEN: "1"    # deze ronde begint met een lege database; verkochte auto's haalt de dagelijkse controle weg
+      ALLEEN: viabovag
+      DEEL: ${{ matrix.deel }}/4
+      GEEN_OPRUIMEN: "1"    # een deel van een ronde wist niets; verkochte auto's haalt de dagelijkse controle weg
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install requests beautifulsoup4 lxml
+      - name: Bekende ViaBOVAG-auto's terugzetten      # zo houden ze hun "sinds"-datum
+        run: python restore_from_supabase.py
       - name: Alle ViaBOVAG-auto's ophalen
         timeout-minutes: 250
         continue-on-error: true

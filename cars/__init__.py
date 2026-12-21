@@ -1,6 +1,6 @@
 """Auto's: ophalen en opslaan (aparte tabel `cars` in dezelfde huizen.db). Gebruik: python -m cars  of  python app.py --auto"""
 import json, time, traceback, importlib, sqlite3, os
-import db
+import db, bewaking, markt
 
 COLS = ["source","ext_id","url","make","model","variant","title","price","mileage","year","month","fuel","transmission","power_kw","power_hp",
         "engine_cc","seller_type","seller_name","city","zip","price_label","images","details","prev_price","price_changed","first_seen","last_seen"]
@@ -16,7 +16,7 @@ def init():
             PRIMARY KEY(source, ext_id))""")
         c.execute("CREATE INDEX IF NOT EXISTS i_cars_make ON cars(make, model)")
         have = {r["name"] for r in c.execute("PRAGMA table_info(cars)")}
-        for col, typ in (("dubbel", "INTEGER NOT NULL DEFAULT 0"), ("sites", "INTEGER NOT NULL DEFAULT 1")):
+        for col, typ in (("dubbel", "INTEGER NOT NULL DEFAULT 0"), ("sites", "INTEGER NOT NULL DEFAULT 1"), ("marktprijs", "INTEGER"), ("markt_n", "INTEGER")):
             if col not in have: c.execute(f"ALTER TABLE cars ADD COLUMN {col} {typ}")
 
 def markeer_dubbel():
@@ -73,6 +73,7 @@ def refresh(only=None, full=False):
         if only and name != only: continue
         if not cfg.get("enabled", True): report[name] = "uitgeschakeld"; continue
         if full: cfg = {**cfg, "pages_per_run": 10**6}
+        if os.environ.get("DEEL"): cfg = {**cfg, "deel": [int(x) for x in os.environ["DEEL"].split("/")]}
         try:
             mod = importlib.import_module(f"cars.{cfg['adapter']}")
             n, batch = 0, []
@@ -82,11 +83,14 @@ def refresh(only=None, full=False):
                     upsert(batch); batch = []; STATUS.update(bezig=name, aantal=n)
                     if n % 1000 == 0: print(f"[{name}] {n} auto's opgehaald", flush=True)
             upsert(batch)
-            prune(name, time.time() - 86400 * cfg.get("stale_days", 10))
+            # een volledige ronde is veel groter dan een gewone en telt daarom niet mee voor wat normaal is
+            if not full and bewaking.meting(name, n): prune(name, time.time() - 86400 * cfg.get("stale_days", 10))
             report[name] = f"{n} auto's"; print(f"[{name}] klaar: {n} auto's", flush=True)
         except Exception as e:
             traceback.print_exc(); report[name] = f"FOUT: {e}"; print(f"[{name}] FOUT: {e}", flush=True)
+            if not full: bewaking.meting(name, n, fout=e)
     markeer_dubbel()
+    markt.autos()
     STATUS.update(bezig=None)
     return report
 

@@ -9,7 +9,7 @@ Werking: de sitemap is de waarheid. Nieuwe advertenties worden opgehaald, bekend
 Bij HTTP 403/429 stopt die bron meteen."""
 import concurrent.futures as cf, gzip, html, json, os, re, sys, threading, time, traceback
 import requests
-import db, cars
+import db, cars, bewaking, markt
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; Zoekradar/1.0; persoonlijk gebruik)"}
 MAX = int(os.environ.get("EXTRA_MAX", "1500"))
@@ -447,8 +447,9 @@ def draai(naam):
             d = json.loads(r["details"] or "{}")
             oud[r["ext_id"]] = d.get("opgehaald", 0) if d.get("v", 1) >= VERSIE.get(naam, 1) else 0
         if not urls or len(urls) < len(oud) / 2:
+            bewaking.meting(naam, len(urls), fout=f"lijst onverwacht klein ({len(urls)})")
             return f"{naam}: lijst onverwacht klein ({len(urls)} tegen {len(oud)} bekend), niets gewijzigd"
-        weg = [e for e in oud if e not in urls]
+        weg = [e for e in oud if e not in urls] if bewaking.meting(naam, len(urls)) else []
         c.executemany(f"DELETE FROM {tabel} WHERE source=? AND ext_id=?", [(naam, e) for e in weg])
         c.executemany(f"UPDATE {tabel} SET last_seen=? WHERE source=? AND ext_id=?", [(nu, naam, e) for e in oud if e in urls])
     nieuw = [e for e in urls if e not in oud]
@@ -492,6 +493,8 @@ def draai(naam):
                 print(f"[{naam}] {n}/{len(todo)}", flush=True)
     finally:
         schrijf()
+    if len(todo) >= 20 and not goed:
+        bewaking.meting(naam, len(urls), fout="geen enkele advertentie kon gelezen worden")
     return f"{naam}: {goed} opgehaald, {leeg} overgeslagen, {fout} fouten, {len(weg)} verwijderd, {len(urls)} in aanbod"
 
 
@@ -504,6 +507,7 @@ def run(namen):
             return draai(n)
         except Exception as e:
             traceback.print_exc()
+            bewaking.meting(n, 0, fout=e)
             return f"{n}: FOUT {e}"
 
     with cf.ThreadPoolExecutor(6) as ex:          # elke bron is een andere website, dus parallel mag
@@ -512,6 +516,8 @@ def run(namen):
     with LOCK:
         db.fix_up()
         cars.markeer_dubbel()
+        markt.autos()
+        markt.huizen()
 
 
 if __name__ == "__main__":

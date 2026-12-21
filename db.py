@@ -17,7 +17,7 @@ def init():
             features TEXT, image TEXT, description TEXT, images TEXT, details TEXT, prev_price INTEGER, price_changed REAL, dkey TEXT, first_seen REAL, last_seen REAL,
             PRIMARY KEY(source, ext_id))""")
         have = {r["name"] for r in c.execute("PRAGMA table_info(listings)")}
-        for col, typ in (("images", "TEXT"), ("details", "TEXT"), ("prev_price", "INTEGER"), ("price_changed", "REAL")):   # bestaande database bijwerken
+        for col, typ in (("images", "TEXT"), ("details", "TEXT"), ("prev_price", "INTEGER"), ("price_changed", "REAL"), ("marktprijs", "INTEGER"), ("markt_n", "INTEGER")):   # bestaande database bijwerken
             if col not in have: c.execute(f"ALTER TABLE listings ADD COLUMN {col} {typ}")
         c.execute("CREATE INDEX IF NOT EXISTS i_dkey ON listings(dkey)")
     fix_up()

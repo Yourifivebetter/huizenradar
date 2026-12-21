@@ -4,6 +4,7 @@ import db
 HERE = os.path.dirname(__file__)
 STATUS = {"bezig": None, "aantal": 0, "klaar": None, "rapport": None}
 _lock = __import__("threading").Lock()
+import bewaking, markt
 
 def load_config():
     p = os.path.join(HERE, "..", "sources.json")
@@ -28,13 +29,15 @@ def refresh(only=None):
                     if n % 1000 == 0: print(f"[{name}] {n} woningen opgehaald", flush=True)
             db.upsert(batch)
             db.fix_up()
-            db.prune(name, start if cfg.get('complete', True) else time.time() - 86400 * cfg.get('stale_days', 7))                    # alleen bij een volledige run (bij fout slaan we dit over)
+            if bewaking.meting(name, n): db.prune(name, start if cfg.get('complete', True) else time.time() - 86400 * cfg.get('stale_days', 7))                    # alleen bij een volledige run (bij fout slaan we dit over)
             report[name] = f"{n} woningen"
             print(f"[{name}] klaar: {n} woningen", flush=True)
         except Exception as e:
             traceback.print_exc()
             report[name] = f"FOUT: {e}"
+            bewaking.meting(name, n if "n" in locals() else 0, fout=e)
             print(f"[{name}] FOUT: {e}", flush=True)
+    markt.huizen()
     return report
 
 def refresh_async(only=None):

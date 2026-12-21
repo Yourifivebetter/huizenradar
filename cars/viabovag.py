@@ -61,6 +61,10 @@ def fetch(name, cfg):
     last = max([int(x) for x in re.findall(r"/auto/pagina-(\d+)", first)] or [1])
     n = min(cfg.get("pages_per_run", 300), last)
     start = 1 if n >= last else (int(time.time() // 86400) * n) % max(last, 1) + 1
+    if cfg.get("deel"):                     # volledige ronde in stukken: deel i van d
+        i, d = cfg["deel"]
+        start = (i - 1) * last // d + 1
+        n = i * last // d - start + 1
     print(f"[{name}] {last} pagina's in totaal, deze run {n}", flush=True)
     seen = set()
     for k in range(n):

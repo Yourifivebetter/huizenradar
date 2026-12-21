@@ -2,6 +2,7 @@ import json, os, sys, time, threading
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 import db
+import bewaking
 import cars, cars.search as car_search, sources
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
@@ -88,7 +89,7 @@ def bron_status():
     cars.init()
     with db.conn() as c:
         q = lambda soort, t: [{"soort": soort, "bron": r[0], "n": r[1], "laatst": r[2]} for r in c.execute(f"SELECT source, COUNT(*), MAX(last_seen) FROM {t} GROUP BY source")]
-        return {"db": os.path.getsize(db.DB), "bronnen": q("huizen", "listings") + q("auto", "cars")}
+        return {"db": os.path.getsize(db.DB), "bronnen": q("huizen", "listings") + q("auto", "cars"), "meldingen": bewaking.lijst()}
 
 class H(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=STATIC, **k)

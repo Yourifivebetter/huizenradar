@@ -13,6 +13,8 @@ const dag = t => new Date(t * 1000).toLocaleDateString('nl-NL', {day: 'numeric',
 const BRONNAMEN = {huislijn: 'Huislijn', makelaarsland: 'Makelaarsland', pararius: 'Pararius', ikwilhuren: 'ikwilhuren.nu', rotsvast: 'Rotsvast', hoekstra: 'Hoekstra en van Eck', remax: 'RE/MAX', vanderlinden: 'Van der Linden', era: 'ERA', '123wonen': '123Wonen',
   autoscout24: 'AutoScout24', marktplaats: 'Marktplaats', viabovag: 'ViaBOVAG', vanmossel: 'Van Mossel', broekhuis: 'Broekhuis', wensink: 'Wensink', poncenter: 'Pon Center', century: 'Century'};
 const bronNaam = b => BRONNAMEN[b] || cap(b);
+// verschil met vergelijkbare advertenties in hele procenten; uitschieters (vaak een invoerfout) tellen niet
+const marktPct = i => { if (!i.marktprijs || !i.price) return null; const p = Math.round((i.price / i.marktprijs - 1) * 100); return p < -45 || p > 80 ? null : p };
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
@@ -226,8 +228,9 @@ function ZR(C) {
     venster('Status per bron', '<p class="hint">Laden…</p>');
     let r; try { r = await API.bronnen() } catch { return extra.open && venster('Status per bron', '<p class="hint">Het overzicht ophalen lukt nu niet.</p>') }
     if (!extra.open) return;
-    const oud = Date.now() / 1000 - 48 * 3600, l = r.bronnen.sort((a, b) => a.soort.localeCompare(b.soort) || b.n - a.n);
-    venster('Status per bron', `<div class="vtab"><table class="stat"><thead><tr><th>Bron</th><th>Soort</th><th>Aantal</th><th>Laatst gezien</th></tr></thead><tbody>${l.map(b => `<tr><td>${esc(bronNaam(b.bron))}</td><td>${b.soort === 'auto' ? "Auto's" : 'Huizen'}</td><td>${nf(b.n)}</td><td>${b.laatst ? new Date(b.laatst * 1000).toLocaleString('nl-NL', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '–'}${b.laatst < oud ? ' <span class="tag sold">Niet recent</span>' : ''}</td></tr>`).join('')}</tbody></table></div><p class="hint">Database: ${nf(Math.round(r.db / 1048576))} MB van 500 MB (gratis abonnement).</p>`);
+    const meld = Object.fromEntries((r.meldingen || []).map(m => [m.bron, m.melding]));
+    const oud = Date.now() / 1000 - 48 * 3600, los = Object.keys(meld).filter(b => !r.bronnen.some(x => x.bron === b)), l = r.bronnen.sort((a, b) => a.soort.localeCompare(b.soort) || b.n - a.n);
+    venster('Status per bron', `<div class="vtab"><table class="stat"><thead><tr><th>Bron</th><th>Soort</th><th>Aantal</th><th>Laatst gezien</th></tr></thead><tbody>${l.map(b => `<tr><td>${esc(bronNaam(b.bron))}</td><td>${b.soort === 'auto' ? "Auto's" : 'Huizen'}</td><td>${nf(b.n)}</td><td>${b.laatst ? new Date(b.laatst * 1000).toLocaleString('nl-NL', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '–'}${b.laatst < oud ? ' <span class="tag sold">Niet recent</span>' : ''}${meld[b.bron] ? ` <span class="tag sold">Let op</span><small class="meld">${esc(meld[b.bron])}. Er is niets gewist.</small>` : ''}</td></tr>`).join('')}</tbody></table></div>${los.map(b => `<p class="hint"><b>${esc(bronNaam(b))}</b>: ${esc(meld[b])}.</p>`).join('')}<p class="hint">Database: ${nf(Math.round(r.db / 1048576))} MB van 500 MB (gratis abonnement).</p>`);
   }
 
   /* ---- kaartweergave ---- */
@@ -318,12 +321,15 @@ function ZR(C) {
   }
   const daling = i => i.prev_price && i.price && i.prev_price > i.price;
   const hart = (k, c) => `<button class="${c}" data-hart="${esc(k)}" aria-pressed="${favs.has(k)}" aria-label="Favoriet">${ic('heart')}</button>`;
+  const marktKaart = i => { const p = marktPct(i); return p === null || Math.abs(p) < 5 ? '' : `<span class="markt ${p < 0 ? 'laag' : ''}">${Math.abs(p)}% ${p < 0 ? 'onder' : 'boven'} vergelijkbare</span>` };
+  const marktUitleg = i => { const p = marktPct(i); if (p === null) return ''; const wat = auto ? `${nf(i.markt_n)} auto's van hetzelfde model en bouwjaar, met ongeveer dezelfde kilometerstand en motor` : `${nf(i.markt_n)} vergelijkbare woningen in ${esc(i.city)}, gerekend per m²`;
+    return `<div class="marktblok"><span class="markt ${p < -4 ? 'laag' : ''}">${Math.abs(p) < 5 ? 'Rond de gebruikelijke prijs' : `${Math.abs(p)}% ${p < 0 ? 'onder' : 'boven'} vergelijkbare`}</span><p class="hint">Gebruikelijk is ongeveer ${eur(i.marktprijs)} (middelste prijs van ${wat}). Staat, uitvoering en ligging zijn niet meegewogen.</p></div>` };
   const prijsHtml = i => `<div class="price">${eur(i.price)}${i.offer === 'huur' && i.price ? ' <small>per maand</small>' : ''}${daling(i) ? `<s>${eur(i.prev_price)}</s>` : ''}</div>`;
   function kaart(i, n) {
     const k = C.sleutel(i), c = C.kaart(i), foto = (i.images && i.images[0]) || i.image;
     const t = [c.status && `<span class="tag sold">${esc(c.status)}</span>`, nieuw(i) && '<span class="tag new">Nieuw</span>', daling(i) && '<span class="tag down">Prijs verlaagd</span>', gezien.has(k) && !nieuw(i) && '<span class="tag">Bekeken</span>'].filter(Boolean).join('');
     return `<article class="card ${c.status ? 'sold' : ''}"><div class="pic">${ic(auto ? 'car' : 'home')}${foto ? `<img src="${url(C.foto(foto, 'kaart'))}" ${n > 3 ? 'loading="lazy"' : ''} alt="">` : ''}<div class="tags">${t}</div>${i.n_images > 1 ? `<span class="cam">${ic('cam')}${i.n_images}</span>` : ''}</div>${hart(k, 'heart')}<button class="vgl" data-vgl="${esc(k)}" data-n="${n}" aria-pressed="${VGL.has(k)}">Vergelijk</button>
-    <div class="cb">${prijsHtml(i)}<h2 class="name"><a href="${esc(adres(S, {id: k}))}" data-n="${n}">${esc(c.naam)}</a></h2><div class="sub clip" title="${esc(c.sub)}">${esc(c.sub)}</div><div class="facts">${c.feiten.filter(Boolean).map(x => `<span>${x}</span>`).join('')}</div><div class="cf">${c.voet}</div></div></article>`;
+    <div class="cb">${prijsHtml(i)}${marktKaart(i)}<h2 class="name"><a href="${esc(adres(S, {id: k}))}" data-n="${n}">${esc(c.naam)}</a></h2><div class="sub clip" title="${esc(c.sub)}">${esc(c.sub)}</div><div class="facts">${c.feiten.filter(Boolean).map(x => `<span>${x}</span>`).join('')}</div><div class="cf">${c.voet}</div></div></article>`;
   }
   // foto die niet laadt: laat het pictogram zien in plaats van een kapot plaatje
   document.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.remove() }, true);
@@ -352,7 +358,7 @@ function ZR(C) {
      ${oms ? `<div><h3>Omschrijving</h3><div class="desc ${oms.length > 700 ? 'cut' : ''}">${esc(oms)}</div>${oms.length > 700 ? '<button class="link" data-lees>Lees verder</button>' : ''}</div>` : ''}
      ${i.prijzen?.length ? `<div><h3>Prijsverloop</h3><dl class="rows">${i.prijzen.map(p => `<div><dt>tot ${dag(p.t)}</dt><dd>${eur(p.p)}</dd></div>`).join('')}<div><dt>nu</dt><dd>${eur(i.price)}</dd></div></dl></div>` : ''}
      ${d.rijen.length ? `<div><h3>Overige gegevens</h3><dl class="rows">${d.rijen.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></div>` : ''}</div>
-    <aside class="side">${prijsHtml(i)}${d.prijsnoot || ''}${c.status ? `<div class="gone">Status: ${esc(c.status.toLowerCase())}</div>` : ''}${daling(i) ? `<div class="drop">${eur(i.prev_price - i.price)} lager${i.price_changed ? ' sinds ' + dag(i.price_changed) : ''}</div>` : ''}
+    <aside class="side">${prijsHtml(i)}${d.prijsnoot || ''}${c.status ? '' : marktUitleg(i)}${c.status ? `<div class="gone">Status: ${esc(c.status.toLowerCase())}</div>` : ''}${daling(i) ? `<div class="drop">${eur(i.prev_price - i.price)} lager${i.price_changed ? ' sinds ' + dag(i.price_changed) : ''}</div>` : ''}
      ${links}${d.kaart ? `<a class="btn line" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.kaart)}" rel="noreferrer">${ic('map')}Op de kaart</a>` : ''}
      <p class="sub">${f.length < 2 ? "Meer foto's staan bij de aanbieder. " : ''}Op Zoekradar sinds ${dag(i.first_seen)}.</p></aside></div>
     <div class="buy"><div>${prijsHtml(i).replace(/<s>.*<\/s>/, '')}</div>${links.split('</a>')[0]}</a></div></div>`;

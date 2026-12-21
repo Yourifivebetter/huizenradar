@@ -247,3 +247,7 @@ body.vgl-aan .toast{bottom:96px}
 #kaartvak .sub{margin-top:8px}
 #kaartb[aria-pressed=true]{background:var(--ink);color:#fff}
 .pop{border:0;background:none;padding:0;font:inherit;text-align:left;cursor:pointer;display:grid;gap:2px}.pop b{font-size:16px}
+.meld{display:block;color:var(--mute);margin-top:4px}
+.markt{align-self:flex-start;font-size:13px;font-weight:600;border-radius:6px;padding:2px 8px;background:#eef2f1;color:var(--ink)}
+.markt.laag{background:#dff5c4;color:#1f4d0a}
+.marktblok{display:grid;gap:6px}.marktblok .hint{margin:0}
