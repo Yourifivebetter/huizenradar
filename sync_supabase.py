@@ -11,6 +11,21 @@ COLS = ["source","ext_id","url","address","postcode","city","province","offer","
         "plot_area","rooms","bedrooms","bathrooms","year_built","energy","features","image","description","images","details","prev_price","price_changed",
         "dkey","first_seen","last_seen"]
 
+def opruimen(tabel, bron, oudste):
+    """Verdwenen advertenties in kleine porties wissen: in een keer loopt de database tegen de tijdslimiet aan."""
+    if os.environ.get("GEEN_OPRUIMEN"): return      # onvolledige ronde: niets wissen, anders verdwijnt wat niet is opgehaald
+    filt = f"source=eq.{bron}&last_seen=lt.{oudste}"
+    while True:
+        r = requests.get(f"{URL}/rest/v1/{tabel}?select=ext_id&{filt}&limit=100", headers=H, timeout=120)
+        if r.status_code >= 300: sys.exit(f"{bron}: opruimen mislukt ({r.status_code}): {r.text[:300]}")
+        ids = [x["ext_id"] for x in r.json()]
+        if not ids: return
+        inlist = ",".join('"' + x.replace('\\', '\\\\').replace('"', '\\"') + '"' for x in ids)
+        d = requests.delete(f"{URL}/rest/v1/{tabel}", params={"source": f"eq.{bron}", "last_seen": f"lt.{oudste}", "ext_id": f"in.({inlist})"},
+                            headers={**H, "Prefer": "return=representation"}, timeout=120)
+        if d.status_code >= 300 or not d.json(): sys.exit(f"{bron}: opruimen mislukt ({d.status_code}): {d.text[:300]}")
+
+
 ALLEEN_AUTO = os.environ.get("ALLEEN_AUTO")          # bv. "viabovag": alleen die autobron synchroniseren, huizen overslaan
 db.init()
 with db.conn() as c:
@@ -28,8 +43,7 @@ for src, items in by_source.items():
                           data=json.dumps(chunk), timeout=120)
         if r.status_code >= 300: sys.exit(f"{src}: upload mislukt ({r.status_code}): {r.text[:300]}")
     oldest = min(x["last_seen"] for x in items) - 1
-    d = requests.delete(f"{URL}/rest/v1/listings?source=eq.{src}&last_seen=lt.{oldest}", headers=H, timeout=120)  # verkocht/verdwenen
-    if d.status_code >= 300: sys.exit(f"{src}: opruimen mislukt ({d.status_code}): {d.text[:300]}")
+    opruimen("listings", src, oldest)                # verkocht/verdwenen
     print(f"{src}: {len(items)} woningen gesynchroniseerd")
 
 
@@ -52,8 +66,7 @@ else:
             r = requests.post(f"{URL}/rest/v1/cars?on_conflict=source,ext_id", headers={**H, "Prefer": "resolution=merge-duplicates,return=minimal"}, data=json.dumps(chunk), timeout=120)
             if r.status_code >= 300: sys.exit(f"auto's {src}: upload mislukt ({r.status_code}): {r.text[:300]}")
         oldest = min(x["last_seen"] for x in items) - 1
-        d = requests.delete(f"{URL}/rest/v1/cars?source=eq.{src}&last_seen=lt.{oldest}", headers=H, timeout=120)
-        if d.status_code >= 300: sys.exit(f"auto's {src}: opruimen mislukt ({d.status_code}): {d.text[:300]}")
+        opruimen("cars", src, oldest)
         print(f"auto's {src}: {len(items)} gesynchroniseerd")
 
 

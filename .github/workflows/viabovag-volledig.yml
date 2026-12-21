@@ -11,6 +11,7 @@ jobs:
       SUPABASE_URL: https://mvtygleygtfepwrdlfss.supabase.co
       SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       ALLEEN_AUTO: viabovag
+      GEEN_OPRUIMEN: "1"    # deze ronde begint met een lege database; verkochte auto's haalt de dagelijkse controle weg
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
