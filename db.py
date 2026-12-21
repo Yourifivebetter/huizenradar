@@ -44,6 +44,7 @@ def upsert(listings):
     now = time.time()
     with conn() as c:
         for l in listings:
+            if l.get("offer") == "koop" and l.get("price") and l["price"] < 5000: l["offer"] = "huur"      # Huislijn zet verhuur soms onder koop: € 1.050 = huur per maand
             l["dkey"] = dedupe_key(l)
             l["features"] = json.dumps(l.get("features") or [])
             l["images"] = json.dumps(l.get("images") or ([l["image"]] if l.get("image") else []))
