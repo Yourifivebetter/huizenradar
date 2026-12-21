@@ -23,6 +23,7 @@ details.dd{border:1px solid var(--line);border-radius:10px;margin:8px 0;backgrou
 #f .dd .chips{display:block;max-height:240px;overflow:auto;padding:4px 8px 8px;border-top:1px solid var(--line);-webkit-overflow-scrolling:touch}
 #f .dd .chips label{display:flex;align-items:center;gap:10px;border:0;border-radius:6px;padding:6px;background:none;font-size:15px;min-height:40px;color:var(--ink)}
 #f .dd .chips label:has(input:checked){background:none;color:var(--ink);font-weight:600}#f .dd .chips input{display:inline-block;width:18px;height:18px;flex:none;margin:0}
+#loc{width:100%;min-height:40px;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-family:inherit}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{border:1px solid var(--line);border-radius:16px;padding:3px 11px;cursor:pointer;background:#fff;font-size:13px}
 .chips label:has(input:checked){background:var(--ink);color:#fff;border-color:var(--ink)}.chips input{display:none}
 .bar{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}.bar b{font:600 20px Georgia,serif}.bar .sp{flex:1}.bar small{color:var(--mute)}
@@ -86,6 +87,7 @@ button,.chips label,.seg label{min-height:40px}input[type=number],select{min-hei
 <aside id="f">
  <h3>Merk</h3><select name="merk"><option value="">Alle merken</option></select>
  <h3>Model</h3><select name="model"><option value="">Alle modellen</option></select>
+ <h3>Locatie</h3><div class="row" style="grid-template-columns:1.5fr 1fr"><input type="text" id="loc" placeholder="Postcode / plaats" autocomplete="off" enterkeyhint="search"><select name="straal"><option value="">Straal</option><option value="5">5 km</option><option value="10">10 km</option><option value="25">25 km</option><option value="50">50 km</option><option value="100">100 km</option></select></div><small id="locmsg" style="display:block;color:var(--mute);margin-top:4px"></small>
  <h3>Prijs (€)</h3><div class="row"><input type="number" name="prijs_min" placeholder="min"><input type="number" name="prijs_max" placeholder="max"></div>
  <h3>Bouwjaar</h3><div class="row"><input type="number" name="jaar_min" placeholder="van"><input type="number" name="jaar_max" placeholder="tot"></div>
  <h3>Kilometerstand (max)</h3><input type="number" name="km_max" placeholder="bijv. 100000">
@@ -125,6 +127,7 @@ function params(){
   if($('#q').value.trim())p.set('q',$('#q').value.trim());
   if($('#goed').checked)p.set('goed','1');if($('#verlaagd').checked)p.set('verlaagd','1');
   if(onlyFav){if(!favs.size){p.append('favs','-')}[...favs].forEach(f=>p.append('favs',f))}
+  if(GEO&&$('[name=straal]').value){p.set('lat',GEO.lat);p.set('lon',GEO.lon)}
   p.set('pagina',pagina);return p;
 }
 const down=i=>i.prev_price&&i.price&&i.prev_price>i.price;
@@ -175,9 +178,24 @@ document.addEventListener('click',e=>{
   if(fb){e.stopPropagation();const k=fb.dataset.k;favs.has(k)?favs.delete(k):favs.add(k);localStorage.carfavs=JSON.stringify([...favs]);fb.textContent=fb.closest('#modal')?(favs.has(k)?'♥ Favoriet':'♡ Favoriet'):(favs.has(k)?'♥':'♡');return}
   const pb=e.target.closest('button[data-p]');if(pb){pagina=+pb.dataset.p;zoek();scrollTo(0,0);return}
   const c=e.target.closest('.card');if(c)openModal(+c.dataset.n)});
+let GEO=null;
+async function geocode(){
+  const v=$('#loc').value.trim(),m=$('#locmsg');GEO=null;m.textContent='';
+  if(!v){return}
+  if(!$('[name=straal]').value)$('[name=straal]').value='25';
+  const pc=/^\d{4}\s?[a-z]{0,2}$/i.test(v);
+  try{const u='https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?rows=1&fl=centroide_ll,weergavenaam&fq=type:'+(pc?'postcode':'woonplaats')+'&q='+encodeURIComponent(pc?v.replace(/\s/g,''):v);
+    const d=(await (await fetch(u)).json()).response.docs[0];
+    if(!d){m.textContent='Locatie niet gevonden';return}
+    const [lon,lat]=d.centroide_ll.match(/-?[\d.]+/g).map(Number);GEO={lat,lon};
+    m.textContent='📍 '+d.weergavenaam.replace(/^.*?,\s*/,'').replace(/^\d{4}\s?[A-Z]{2}\s*/,'')+' · binnen '+$('[name=straal]').value+' km'}
+  catch(e){m.textContent='Locatie opzoeken lukt nu niet'}
+}
+$('#loc').addEventListener('change',async()=>{await geocode();pagina=1;zoek()});
+$('#loc').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
 function mkDD(){document.querySelectorAll('#f .chips[data-k]').forEach(c=>{if(c.parentElement.tagName==='DETAILS')return;const h=c.previousElementSibling,d=document.createElement('details'),s=document.createElement('summary');d.className='dd';s.innerHTML='<b>'+h.textContent+'</b><em>Alle</em>';h.replaceWith(d);d.append(s,c)})}
 function ddSum(){document.querySelectorAll('#f details.dd').forEach(d=>{const n=[...d.querySelectorAll('input:checked')].map(i=>i.value);d.querySelector('em').textContent=!n.length?'Alle':n.length<3?n.join(', '):n.length+' gekozen';d.classList.toggle('on',n.length>0)})}
-mkDD();document.addEventListener('change',e=>{if(e.target.closest('#f .dd'))ddSum()});
+mkDD();document.addEventListener('change',e=>{if(e.target.name==='straal'&&$('#loc').value.trim()){geocode().then(()=>{pagina=1;zoek()})}});document.addEventListener('change',e=>{if(e.target.closest('#f .dd'))ddSum()});
 async function modellen(){const m=$('[name=merk]').value;const fx=await apiFacetten(m?new URLSearchParams({merk:m}):new URLSearchParams());
   const sel=$('[name=model]'),cur=sel.value;sel.innerHTML='<option value="">Alle modellen</option>'+(fx.modellen||[]).map(v=>`<option>${esc(v)}</option>`).join('');if((fx.modellen||[]).includes(cur))sel.value=cur}
 async function init(){
@@ -187,10 +205,10 @@ async function init(){
   document.querySelectorAll('#f .chips').forEach(c=>c.innerHTML=(fx[c.dataset.k]||[]).map(v=>`<label><input type=checkbox value="${esc(v)}">${esc(v)}</label>`).join(''));
   ddSum();zoek();localStorage.carvisit=Date.now();
 }
-let t;document.addEventListener('input',e=>{if(!e.target.closest('#f,header,.bar'))return;if(e.target.name==='merk'){$('[name=model]').value='';modellen()}pagina=1;clearTimeout(t);t=setTimeout(zoek,250)});
+let t;document.addEventListener('input',e=>{if(!e.target.closest('#f,header,.bar')||e.target.id==='loc')return;if(e.target.name==='merk'){$('[name=model]').value='';modellen()}pagina=1;clearTimeout(t);t=setTimeout(zoek,250)});
 $('#ftoggle').onclick=()=>document.body.classList.add('fopen');$('#fclose').onclick=$('#scrim').onclick=()=>{document.body.classList.remove('fopen');scrollTo(0,0)};
 $('#fav').onclick=()=>{onlyFav=!onlyFav;$('#fav').style.background=onlyFav?'#fff3':'';pagina=1;zoek()};
-$('#reset').onclick=()=>{const q=$('#q')||$('#plaats');if(q)q.value='';if(typeof onlyFav!=='undefined'&&onlyFav){onlyFav=false;$('#fav').style.background=''}document.querySelectorAll('#f input[type=number],#f select').forEach(e=>e.value='');document.querySelectorAll('.chips input').forEach(i=>i.checked=false);$('#goed').checked=false;$('#verlaagd').checked=false;pagina=1;ddSum();modellen();zoek()};
+$('#reset').onclick=()=>{$('#loc').value='';GEO=null;$('#locmsg').textContent='';const q=$('#q')||$('#plaats');if(q)q.value='';if(typeof onlyFav!=='undefined'&&onlyFav){onlyFav=false;$('#fav').style.background=''}document.querySelectorAll('#f input[type=number],#f select').forEach(e=>e.value='');document.querySelectorAll('.chips input').forEach(i=>i.checked=false);$('#goed').checked=false;$('#verlaagd').checked=false;pagina=1;ddSum();modellen();zoek()};
 $('#ververs').onclick=async()=>{await fetch('/api/auto/ververs',{method:'POST'});poll()};
 let pt;async function poll(){clearTimeout(pt);const s=await (await fetch('/api/auto/status')).json();
  if(s.bezig){$('#ververs').textContent='Bezig… '+s.aantal;pt=setTimeout(()=>{poll();zoek()},8000)}else{$('#ververs').textContent='Ververs auto\'s'}}

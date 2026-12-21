@@ -53,6 +53,7 @@ begin
       and (not p ? 'kenmerk' or l.features @> array(select jsonb_array_elements_text(p->'kenmerk')))
       and (p->>'plaats' is null or l.city ilike '%'||(p->>'plaats')||'%'
            or l.postcode ilike '%'||(p->>'plaats')||'%' or l.address ilike '%'||(p->>'plaats')||'%')
+      and public.in_straal(p, l.postcode, l.city)
       and (p->>'verlaagd' is null or l.prev_price > l.price)
       and (p->>'dagen' is null or l.first_seen >= extract(epoch from now()) - 86400 * (p->>'dagen')::int)
   ), g as (

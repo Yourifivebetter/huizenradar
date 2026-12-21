@@ -31,6 +31,10 @@ jobs:
         timeout-minutes: 75
         continue-on-error: true
         run: python verify_gone.py
+      - name: Locaties opzoeken (straalfilter)
+        timeout-minutes: 20
+        continue-on-error: true
+        run: python geo.py
       - name: Uploaden naar Supabase
         if: ${{ !cancelled() }}
         run: python sync_supabase.py

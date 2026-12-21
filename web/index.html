@@ -23,6 +23,7 @@ details.dd{border:1px solid var(--line);border-radius:10px;margin:8px 0;backgrou
 #f .dd .chips{display:block;max-height:240px;overflow:auto;padding:4px 8px 8px;border-top:1px solid var(--line);-webkit-overflow-scrolling:touch}
 #f .dd .chips label{display:flex;align-items:center;gap:10px;border:0;border-radius:6px;padding:6px;background:none;font-size:15px;min-height:40px;color:var(--ink)}
 #f .dd .chips label:has(input:checked){background:none;color:var(--ink);font-weight:600}#f .dd .chips input{display:inline-block;width:18px;height:18px;flex:none;margin:0}
+#loc{width:100%;min-height:40px;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-family:inherit}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{border:1px solid var(--line);border-radius:16px;padding:3px 11px;cursor:pointer;background:#fff;font-size:13px}
 .chips label:has(input:checked){background:var(--ink);color:#fff;border-color:var(--ink)}.chips input{display:none}
 .bar{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}.bar b{font:600 20px Georgia,serif}.bar .sp{flex:1}.bar small{color:var(--mute)}
@@ -96,6 +97,7 @@ body.anon main,body.anon header,body.anon #modal{display:none!important}body.ano
 <main>
 <aside id="f">
  <h3>Aanbod</h3><div class="seg"><label><input type="radio" name="offer" value="koop" checked><span>Koop</span></label><label><input type="radio" name="offer" value="huur"><span>Huur</span></label></div>
+ <h3>Locatie</h3><div class="row" style="grid-template-columns:1.5fr 1fr"><input type="text" id="loc" placeholder="Postcode / plaats" autocomplete="off" enterkeyhint="search"><select name="straal"><option value="">Straal</option><option value="5">5 km</option><option value="10">10 km</option><option value="25">25 km</option><option value="50">50 km</option><option value="100">100 km</option></select></div><small id="locmsg" style="display:block;color:var(--mute);margin-top:4px"></small>
  <h3>Prijs (€)</h3><div class="row"><input type="number" name="prijs_min" placeholder="min"><input type="number" name="prijs_max" placeholder="max"></div>
  <h3>Woonoppervlakte (m²)</h3><div class="row"><input type="number" name="m2_min" placeholder="min"><input type="number" name="m2_max" placeholder="max"></div>
  <h3>Perceel (m²)</h3><div class="row"><input type="number" name="perceel_min" placeholder="min"><input type="number" name="perceel_max" placeholder="max"></div>
@@ -132,6 +134,7 @@ function params(){
   document.querySelectorAll('.chips').forEach(c=>c.querySelectorAll('input:checked').forEach(i=>p.append(c.dataset.k,i.value)));
   if($('#plaats').value)p.set('plaats',$('#plaats').value);
   if(onlyFav)[...favs].forEach(f=>p.append('favs',f));
+  if(GEO&&$('[name=straal]').value){p.set('lat',GEO.lat);p.set('lon',GEO.lon)}
   p.set('pagina',pagina);return p;
 }
 async function zoek(){
@@ -209,9 +212,24 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(!$('#modal').classList.contains('on'))return;if(e.key=='Escape')closeModal();if(e.key=='ArrowRight')showImg(G.k+1);if(e.key=='ArrowLeft')showImg(G.k-1)});
 let tx=null;document.addEventListener('touchstart',e=>{tx=e.target.closest('#modal .main')?e.touches[0].clientX:null},{passive:true});
 document.addEventListener('touchend',e=>{if(tx==null)return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>50)showImg(G.k+(d<0?1:-1));tx=null});
+let GEO=null;
+async function geocode(){
+  const v=$('#loc').value.trim(),m=$('#locmsg');GEO=null;m.textContent='';
+  if(!v){return}
+  if(!$('[name=straal]').value)$('[name=straal]').value='25';
+  const pc=/^\d{4}\s?[a-z]{0,2}$/i.test(v);
+  try{const u='https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?rows=1&fl=centroide_ll,weergavenaam&fq=type:'+(pc?'postcode':'woonplaats')+'&q='+encodeURIComponent(pc?v.replace(/\s/g,''):v);
+    const d=(await (await fetch(u)).json()).response.docs[0];
+    if(!d){m.textContent='Locatie niet gevonden';return}
+    const [lon,lat]=d.centroide_ll.match(/-?[\d.]+/g).map(Number);GEO={lat,lon};
+    m.textContent='📍 '+d.weergavenaam.replace(/^.*?,\s*/,'').replace(/^\d{4}\s?[A-Z]{2}\s*/,'')+' · binnen '+$('[name=straal]').value+' km'}
+  catch(e){m.textContent='Locatie opzoeken lukt nu niet'}
+}
+$('#loc').addEventListener('change',async()=>{await geocode();pagina=1;zoek()});
+$('#loc').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
 function mkDD(){document.querySelectorAll('#f .chips[data-k]').forEach(c=>{if(c.parentElement.tagName==='DETAILS')return;const h=c.previousElementSibling,d=document.createElement('details'),s=document.createElement('summary');d.className='dd';s.innerHTML='<b>'+h.textContent+'</b><em>Alle</em>';h.replaceWith(d);d.append(s,c)})}
 function ddSum(){document.querySelectorAll('#f details.dd').forEach(d=>{const n=[...d.querySelectorAll('input:checked')].map(i=>i.value);d.querySelector('em').textContent=!n.length?'Alle':n.length<3?n.join(', '):n.length+' gekozen';d.classList.toggle('on',n.length>0)})}
-mkDD();document.addEventListener('change',e=>{if(e.target.closest('#f .dd'))ddSum()});
+mkDD();document.addEventListener('change',e=>{if(e.target.name==='straal'&&$('#loc').value.trim()){geocode().then(()=>{pagina=1;zoek()})}});document.addEventListener('change',e=>{if(e.target.closest('#f .dd'))ddSum()});
 async function init(){
   const {data:fx}=await sb.rpc('facetten');
   const hr=document.querySelector('[name=offer][value=huur]');if(hr)hr.closest('label').style.display=(fx.aanbod||[]).includes('huur')?'':'none';
@@ -219,7 +237,7 @@ async function init(){
   document.querySelectorAll('#f .chips').forEach(c=>{const on=new Set([...c.querySelectorAll('input:checked')].map(i=>i.value));c.innerHTML=(fx[c.dataset.k]||[]).map(v=>`<label><input type=checkbox value="${E(v)}"${on.has(String(v))?' checked':''}>${E(v)}</label>`).join('')});
   ddSum();zoek();localStorage.visit=Date.now();
 }
-let t;document.addEventListener('input',e=>{if(!e.target.closest('#f,header,.bar'))return;pagina=1;clearTimeout(t);t=setTimeout(zoek,250)});
+let t;document.addEventListener('input',e=>{if(!e.target.closest('#f,header,.bar')||e.target.id==='loc')return;pagina=1;clearTimeout(t);t=setTimeout(zoek,250)});
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.p){pagina=+b.dataset.p;zoek();scrollTo(0,0)}
@@ -227,7 +245,7 @@ document.addEventListener('click',e=>{
 });
 $('#ftoggle').onclick=()=>document.body.classList.add('fopen');$('#fclose').onclick=$('#scrim').onclick=()=>{document.body.classList.remove('fopen');scrollTo(0,0)};
 $('#fav').onclick=()=>{onlyFav=!onlyFav;$('#fav').style.background=onlyFav?'#fff3':'';zoek()};
-$('#reset').onclick=()=>{const q=$('#q')||$('#plaats');if(q)q.value='';if(typeof onlyFav!=='undefined'&&onlyFav){onlyFav=false;$('#fav').style.background=''}document.querySelectorAll('#f input[type=number],#f select').forEach(e=>e.value='');document.querySelectorAll('.chips input').forEach(i=>i.checked=false);$('#verlaagd').checked=false;pagina=1;ddSum();zoek()};
+$('#reset').onclick=()=>{$('#loc').value='';GEO=null;$('#locmsg').textContent='';const q=$('#q')||$('#plaats');if(q)q.value='';if(typeof onlyFav!=='undefined'&&onlyFav){onlyFav=false;$('#fav').style.background=''}document.querySelectorAll('#f input[type=number],#f select').forEach(e=>e.value='');document.querySelectorAll('.chips input').forEach(i=>i.checked=false);$('#verlaagd').checked=false;pagina=1;ddSum();zoek()};
 $('#uit').onclick=()=>sb.auth.signOut();
 let mode='login',recovering=false,started=false;
 const NL={'Invalid login credentials':'E-mail of wachtwoord klopt niet.','Email not confirmed':'Bevestig eerst je e-mail via de link die we je stuurden.','User already registered':'Dit e-mailadres heeft al een account. Log in of gebruik "Wachtwoord vergeten".','Password should be at least 6 characters.':'Kies een wachtwoord van minimaal 8 tekens.'};

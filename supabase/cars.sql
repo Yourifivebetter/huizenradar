@@ -43,6 +43,7 @@ begin
       and (p->>'jaar_max' is null or l.year <= (p->>'jaar_max')::int)
       and (p->>'pk_min' is null or l.power_hp >= (p->>'pk_min')::int)
       and (p->>'goed' is null or l.price_label in ('good-price','great-price'))
+      and public.in_straal(p, l.zip, l.city)
       and (p->>'verlaagd' is null or l.prev_price > l.price)
       and (p->>'dagen' is null or l.first_seen >= extract(epoch from now()) - 86400 * (p->>'dagen')::int)
       and (not (p ? 'favs') or l.ext_id in (select jsonb_array_elements_text(p->'favs')))

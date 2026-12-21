@@ -72,3 +72,14 @@ if os.path.exists(RJ):
                 if d.status_code >= 300: print(f"verwijderen uit {table}/{src} mislukt ({d.status_code}): {d.text[:200]}")
                 else: tot += len(ids[i:i+80])
     print(f"verkocht/verdwenen: {tot} advertenties ook uit Supabase verwijderd")
+
+
+# ---- coordinaten voor de straalfilter ----
+GC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "geo_cache.json")
+if os.path.exists(GC):
+    g = json.load(open(GC, encoding="utf8"))
+    grows = [{"key": k, "lat": v[0], "lon": v[1]} for k, v in g.items() if v]
+    for i in range(0, len(grows), 1000):
+        r = requests.post(f"{URL}/rest/v1/geo?on_conflict=key", headers={**H, "Prefer": "resolution=merge-duplicates,return=minimal"}, data=json.dumps(grows[i:i+1000]), timeout=120)
+        if r.status_code >= 300: print(f"geo upload mislukt ({r.status_code}): {r.text[:200]}"); break
+    else: print(f"geo: {len(grows)} locaties gesynchroniseerd")

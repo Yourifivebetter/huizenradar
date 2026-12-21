@@ -20,6 +20,9 @@ jobs:
         timeout-minutes: 250
         continue-on-error: true
         run: python -m cars viabovag --volledig
+      - name: Locaties opzoeken
+        continue-on-error: true
+        run: python geo.py
       - name: Uploaden naar Supabase (alleen ViaBOVAG)
         if: ${{ !cancelled() }}
         run: python sync_supabase.py

@@ -4,6 +4,8 @@ DB = os.path.join(os.path.dirname(__file__), "huizen.db")
 def conn():
     c = sqlite3.connect(DB)
     c.row_factory = sqlite3.Row
+    import geo
+    c.create_function('in_radius', 5, geo.in_radius)
     return c
 
 def init():

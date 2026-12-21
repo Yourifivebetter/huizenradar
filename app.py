@@ -58,6 +58,7 @@ def search(q):
     for col, k in (("ptype","type"),("province","provincie"),("source","bron"),("energy","label")):
         vals = q.get(k) or []
         if vals: where.append(f"{col} IN ({','.join('?'*len(vals))})"); args += vals
+    if g("lat") and g("lon") and g("straal"): where.append("in_radius(?,?,?,postcode,city)"); args += [float(g("lat")), float(g("lon")), float(g("straal"))]
     if g("plaats"): where.append("(city LIKE ? OR postcode LIKE ? OR address LIKE ?)"); args += [f"%{g('plaats')}%"]*3
     for f in q.get("kenmerk") or []: where.append("features LIKE ?"); args.append(f'%"{f}"%')
     if g("verlaagd"): where.append("prev_price IS NOT NULL AND price < prev_price")
