@@ -94,6 +94,10 @@ class H(SimpleHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
+        try: return self._get()
+        except (ValueError, TypeError) as e:          # bv. prijs_min=abc: nette 400 in plaats van een afgebroken verbinding
+            self.send_response(400); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(json.dumps({"error": "ongeldige parameter"}).encode())
+    def _get(self):
         u = urlparse(self.path)
         if u.path == "/api/zoek": return self._json(search(parse_qs(u.query)))
         if u.path == "/api/status": return self._json(sources.STATUS)
