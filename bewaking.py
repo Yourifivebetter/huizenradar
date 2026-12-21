@@ -60,3 +60,50 @@ def meting(bron, n, fout=None):
 def lijst():
     with _lokaal() as c:
         return [dict(r) for r in c.execute("SELECT bron, melding, tijd FROM bron_meting WHERE melding IS NOT NULL")]
+
+
+# ---- advertenties zonder bruikbare inhoud (meestal al verkocht/verhuurd) onthouden, zodat ze niet elke ronde opnieuw opgehaald worden
+OVERSLAAN = 14 * 86400          # daarna nog eens kijken
+
+
+def _leeg_tabel():
+    c = db.conn()
+    c.execute("CREATE TABLE IF NOT EXISTS bron_leeg (bron TEXT, ext_id TEXT, tijd INTEGER, PRIMARY KEY(bron, ext_id))")
+    return c
+
+
+def leeg_bekend(bron):
+    grens = int(time.time()) - OVERSLAAN
+    try:
+        if URL and KEY:
+            h, uit = {"apikey": KEY, "Authorization": f"Bearer {KEY}"}, set()
+            while True:
+                r = requests.get(f"{URL}/rest/v1/bron_leeg", headers=h, timeout=60,
+                                 params={"select": "ext_id", "bron": f"eq.{bron}", "tijd": f"gte.{grens}", "order": "ext_id", "offset": len(uit), "limit": 1000})
+                r.raise_for_status()
+                deel = [x["ext_id"] for x in r.json()]
+                uit.update(deel)
+                if len(deel) < 1000:
+                    return uit
+        with _leeg_tabel() as c:
+            return {r[0] for r in c.execute("SELECT ext_id FROM bron_leeg WHERE bron=? AND tijd>=?", (bron, grens))}
+    except Exception as e:
+        print(f"[bewaking] {bron}: {e!r}", flush=True)
+        return set()
+
+
+def leeg_onthoud(bron, ids):
+    if not ids:
+        return
+    nu = int(time.time())
+    try:
+        if URL and KEY:
+            h = {"apikey": KEY, "Authorization": f"Bearer {KEY}", "Prefer": "resolution=merge-duplicates,return=minimal"}
+            for i in range(0, len(ids), 500):
+                requests.post(f"{URL}/rest/v1/bron_leeg?on_conflict=bron,ext_id", headers=h, timeout=60,
+                              json=[{"bron": bron, "ext_id": e, "tijd": nu} for e in ids[i:i + 500]]).raise_for_status()
+        else:
+            with _leeg_tabel() as c:
+                c.executemany("INSERT OR REPLACE INTO bron_leeg VALUES(?,?,?)", [(bron, e, nu) for e in ids])
+    except Exception as e:
+        print(f"[bewaking] {bron}: {e!r}", flush=True)

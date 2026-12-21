@@ -452,12 +452,14 @@ def draai(naam):
         weg = [e for e in oud if e not in urls] if bewaking.meting(naam, len(urls)) else []
         c.executemany(f"DELETE FROM {tabel} WHERE source=? AND ext_id=?", [(naam, e) for e in weg])
         c.executemany(f"UPDATE {tabel} SET last_seen=? WHERE source=? AND ext_id=?", [(nu, naam, e) for e in oud if e in urls])
-    nieuw = [e for e in urls if e not in oud]
+    overslaan = bewaking.leeg_bekend(naam)
+    nieuw = [e for e in urls if e not in oud and e not in overslaan]
     stale = sorted((e for e in oud if e in urls and nu - oud[e] > OPNIEUW), key=oud.get)
     todo = (nieuw + stale)[:MAX]
     print(f"[{naam}] {len(urls)} in lijst, {len(nieuw)} nieuw, {len(weg)} verdwenen, {len(todo)} ophalen", flush=True)
 
     batch, goed, leeg, fout = [], 0, 0, 0
+    zonder = []                      # gelezen, maar geen advertentie meer (verkocht/verhuurd)
 
     def schrijf():
         if batch:
@@ -487,6 +489,8 @@ def draai(naam):
                 goed += 1
             else:
                 leeg += 1
+                if r.status_code in (200, 404, 410):
+                    zonder.append(e)
             if len(batch) >= 50:
                 schrijf()
             if n % 200 == 0:
@@ -495,6 +499,8 @@ def draai(naam):
         schrijf()
     if len(todo) >= 20 and not goed:
         bewaking.meting(naam, len(urls), fout="geen enkele advertentie kon gelezen worden")
+    if goed:                         # leest de hele bron niets, dan is de opbouw van de site veranderd: niets onthouden
+        bewaking.leeg_onthoud(naam, zonder)
     return f"{naam}: {goed} opgehaald, {leeg} overgeslagen, {fout} fouten, {len(weg)} verwijderd, {len(urls)} in aanbod"
 
 

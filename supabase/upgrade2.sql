@@ -5,6 +5,12 @@ alter table public.bron_meting enable row level security;          -- geen polic
 revoke all on public.bron_meting from anon, authenticated;
 grant all on public.bron_meting to service_role;
 
+-- advertenties zonder bruikbare inhoud (verkocht/verhuurd): 14 dagen niet opnieuw ophalen
+create table if not exists public.bron_leeg (bron text, ext_id text, tijd bigint, primary key (bron, ext_id));
+alter table public.bron_leeg enable row level security;          -- geen policies: alleen de service-sleutel
+revoke all on public.bron_leeg from anon, authenticated;
+grant all on public.bron_leeg to service_role;
+
 create or replace function public.bron_status() returns jsonb language sql stable security definer set search_path = public as $f$
   select jsonb_build_object('db', pg_database_size(current_database()), 'bronnen',
     coalesce((select jsonb_agg(x) from (
