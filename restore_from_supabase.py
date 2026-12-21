@@ -8,8 +8,10 @@ H = {"apikey": KEY, "Authorization": f"Bearer {KEY}"}
 COLS = ["source","ext_id","url","address","postcode","city","province","offer","ptype","price","living_area","plot_area","rooms","bedrooms",
         "bathrooms","year_built","energy","features","image","description","images","details","prev_price","price_changed","dkey","first_seen","last_seen"]
 db.init(); n = 0
+ALLEEN = os.environ.get("ALLEEN")            # bv. "era,wensink": alleen deze bronnen terugzetten (voor de run met extra bronnen)
+BRON = f"&source=in.({ALLEEN})" if ALLEEN else ""
 while True:
-    r = requests.get(f"{URL}/rest/v1/listings?select=*&order=source,ext_id&limit=500&offset={n}", headers=H, timeout=120)
+    r = requests.get(f"{URL}/rest/v1/listings?select=*&order=source,ext_id&limit=500&offset={n}{BRON}", headers=H, timeout=120)
     if r.status_code != 200: sys.exit(f"Terugzetten mislukt ({r.status_code}): {r.text[:200]}")
     rows = r.json()
     if not rows: break
@@ -19,7 +21,7 @@ while True:
             c.execute(f"INSERT OR REPLACE INTO listings({','.join(COLS)}) VALUES({','.join('?'*len(COLS))})", [x.get(k) for k in COLS])
     n += len(rows)
 print(f"{n} woningen teruggezet uit Supabase")
-if n == 0: sys.exit("Supabase gaf 0 woningen terug: stop (niet verder met een lege database)")
+if n == 0 and not ALLEEN: sys.exit("Supabase gaf 0 woningen terug: stop (niet verder met een lege database)")
 
 # ---- auto's ----
 import cars
@@ -27,9 +29,9 @@ cars.init(); m = 0; last = None
 CC = cars.COLS
 while True:
     flt = "" if not last else '&or=(source.gt."%s",and(source.eq."%s",ext_id.gt."%s"))' % (last[0], last[0], last[1].replace('"', ""))   # keyset-paginering: blijft snel bij 100.000+ rijen
-    r = requests.get(f"{URL}/rest/v1/cars?select={','.join(CC)}&order=source,ext_id&limit=1000{flt}", headers=H, timeout=180)
+    r = requests.get(f"{URL}/rest/v1/cars?select={','.join(CC)}&order=source,ext_id&limit=1000{flt}{BRON}", headers=H, timeout=180)
     if r.status_code not in (200, 404) and last:             # keyset werkt niet: terugvallen op offset-paginering
-        r = requests.get(f"{URL}/rest/v1/cars?select={','.join(CC)}&order=source,ext_id&limit=1000&offset={m}", headers=H, timeout=300)
+        r = requests.get(f"{URL}/rest/v1/cars?select={','.join(CC)}&order=source,ext_id&limit=1000&offset={m}{BRON}", headers=H, timeout=300)
     if r.status_code == 404 or (r.status_code == 400 and "cars" in r.text): print("auto's: tabel bestaat nog niet, overgeslagen"); break
     if r.status_code != 200: sys.exit(f"Auto's terugzetten mislukt ({r.status_code}): {r.text[:200]}")
     rows = r.json()

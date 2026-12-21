@@ -1,0 +1,33 @@
+name: Extra bronnen
+on:
+  schedule:
+    - cron: "0 10 * * *"     # elke dag 10:00 UTC, ruim na de nachtrun
+  workflow_dispatch:
+concurrency: dagelijks        # nooit tegelijk met de nachtrun
+jobs:
+  extra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      PYTHONUNBUFFERED: "1"
+      SUPABASE_URL: https://mvtygleygtfepwrdlfss.supabase.co
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      ALLEEN: ikwilhuren,rotsvast,hoekstra,remax,vanderlinden,era,123wonen,vanmossel,broekhuis,wensink,poncenter,century
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests beautifulsoup4 lxml
+      - name: Extra bronnen uit Supabase terugzetten
+        run: python restore_from_supabase.py
+      - name: Extra bronnen ophalen
+        timeout-minutes: 280
+        continue-on-error: true
+        run: python extra.py
+      - name: Locaties opzoeken (straalfilter)
+        timeout-minutes: 20
+        continue-on-error: true
+        run: python geo.py
+      - name: Uploaden naar Supabase
+        if: ${{ !cancelled() }}
+        run: python sync_supabase.py

@@ -7,6 +7,7 @@ import db, cars
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "geo_cache.json")
 API = "https://api.pdok.nl/bzk/locatieserver/search/v3_1/free"
 _mem = None
+NLPC = re.compile(r"^\d{4}(\s?[A-Za-z]{2})?$").match      # 52538 (Duits) is geen Nederlandse postcode
 
 def load():
     global _mem
@@ -37,7 +38,7 @@ def distance(a, b):
 
 def key_for(pc, city):
     g = load()
-    for k in ((f"pc:{pc[:4]}" if pc and len(pc) >= 4 and pc[:4].isdigit() else None), (f"pl:{city.strip().lower()}" if city else None)):
+    for k in ((f"pc:{pc[:4]}" if NLPC(pc or "") else None), (f"pl:{city.strip().lower()}" if city else None)):
         if k and g.get(k): return k
     return None
 

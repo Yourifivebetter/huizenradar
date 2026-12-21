@@ -42,7 +42,7 @@ begin
       and (p->>'jaar_min' is null or l.year >= (p->>'jaar_min')::int)
       and (p->>'jaar_max' is null or l.year <= (p->>'jaar_max')::int)
       and (p->>'pk_min' is null or l.power_hp >= (p->>'pk_min')::int)
-      and (p->>'goed' is null or l.price_label in ('good-price','great-price'))
+      and (p->>'goed' is null or l.price_label in ('good-price','top-price','great-price'))
       and public.in_straal(p, l.lat, l.lon)
       and (p->>'verlaagd' is null or l.prev_price > l.price)
       and (p->>'dagen' is null or l.first_seen >= extract(epoch from now()) - 86400 * (p->>'dagen')::int)

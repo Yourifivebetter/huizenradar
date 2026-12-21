@@ -15,7 +15,7 @@ ALLEEN_AUTO = os.environ.get("ALLEEN_AUTO")          # bv. "viabovag": alleen di
 db.init()
 with db.conn() as c:
     rows = [] if ALLEEN_AUTO else [dict(r) for r in c.execute("SELECT * FROM listings")]
-if not rows and not ALLEEN_AUTO: sys.exit("Lokale database is leeg: ververs eerst de bronnen.")
+if not rows and not ALLEEN_AUTO and not os.environ.get("ALLEEN"): sys.exit("Lokale database is leeg: ververs eerst de bronnen.")
 for r in rows:
     r["features"] = json.loads(r["features"] or "[]"); r["images"] = json.loads(r.get("images") or "[]"); r["details"] = json.loads(r.get("details") or "{}")
 by_source = {}

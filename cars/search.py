@@ -23,7 +23,7 @@ def search(q):
     for key, col, op in (("prijs_min", "price", ">="), ("prijs_max", "price", "<="), ("km_max", "mileage", "<="), ("jaar_min", "year", ">="), ("jaar_max", "year", "<="), ("pk_min", "power_hp", ">=")):
         if g(key): where.append(f"{col} {op} ?"); args.append(int(g(key)))
     if g("lat") and g("lon") and g("straal"): where.append("in_radius(?,?,?,zip,city)"); args += [float(g("lat")), float(g("lon")), float(g("straal"))]
-    if g("goed"): where.append("price_label IN ('good-price','great-price')")
+    if g("goed"): where.append("price_label IN ('good-price','great-price','top-price')")
     if g("verlaagd"): where.append("prev_price IS NOT NULL AND price < prev_price")
     if g("dagen"): where.append("first_seen >= ?"); args.append(time.time() - 86400 * int(g("dagen")))
     if "favs" in q: where.append(f"ext_id IN ({','.join('?'*len(q['favs']))})"); args += q["favs"]

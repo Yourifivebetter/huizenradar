@@ -62,6 +62,7 @@ def search(q):
     if g("plaats"): where.append("(city LIKE ? OR postcode LIKE ? OR address LIKE ?)"); args += [f"%{g('plaats')}%"]*3
     for f in q.get("kenmerk") or []: where.append("features LIKE ?"); args.append(f'%"{f}"%')
     if g("verlaagd"): where.append("prev_price IS NOT NULL AND price < prev_price")
+    if g("beschikbaar"): where.append("(features IS NULL OR (features NOT LIKE '%\"verkocht%' AND features NOT LIKE '%\"onder bod\"%' AND features NOT LIKE '%\"onder optie\"%'))")
     if g("dagen"): where.append("first_seen >= ?"); args.append(time.time() - 86400 * int(g("dagen")))
     order = SORTS.get(g("sorteer", "nieuw"), SORTS["nieuw"])
     with db.conn() as c:
