@@ -111,7 +111,7 @@ const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const url=u=>/^https?:\/\//i.test(u||'')?esc(u):'#';
 const grad=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return `linear-gradient(135deg,hsl(${h} 35% 38%),hsl(${(h+50)%360} 40% 28%))`};
 const MPSZ={'250x188':'82','400x300':'83','720x540':'85'};
-const img=(b,s)=>!b?'':b.includes('$_#')?url(b.replace('#',MPSZ[s]||'83')):url(b+'/'+s+'.webp');
+const img=(b,s)=>!b?'':b.includes('$_#')?url(b.replace('#',MPSZ[s]||'83')):/\.(jpe?g|png|webp)(\?|$)/i.test(b)?url(b.replace(/-\d+w\.jpg$/,s==='720x540'?'-1280w.jpg':s==='400x300'?'-640w.jpg':'-320w.jpg')):url(b+'/'+s+'.webp');
 const SRC={autoscout24:'AutoScout24',marktplaats:'Marktplaats',viabovag:'ViaBOVAG'};
 const LAB={'great-price':['Top prijs','#2e8b57'],'good-price':['Goede prijs','#2e8b57'],'fair-price':['Redelijke prijs','#7a8a80'],'increased-price':['Hoge prijs','#c4572f'],'above-price':['Boven marktprijs','#b8302f']};
 let pagina=1, favs=new Set(JSON.parse(localStorage.carfavs||'[]')), onlyFav=false, ITEMS=[];
