@@ -26,6 +26,17 @@ def opruimen(tabel, bron, oudste):
         if d.status_code >= 300 or not d.json(): sys.exit(f"{bron}: opruimen mislukt ({d.status_code}): {d.text[:300]}")
 
 
+INTS = {"price", "living_area", "plot_area", "rooms", "bedrooms", "bathrooms", "year_built", "prev_price",
+        "mileage", "year", "month", "power_kw", "power_hp", "engine_cc"}
+MISLUKT = []          # een kapotte bron mag de rest van de upload niet tegenhouden; aan het eind wel een foutmelding
+
+
+def schoon(k, v):
+    if k not in INTS or v is None or isinstance(v, int): return v
+    try: return round(float(v))
+    except (TypeError, ValueError): return None
+
+
 ALLEEN_AUTO = os.environ.get("ALLEEN_AUTO")          # bv. "viabovag": alleen die autobron synchroniseren, huizen overslaan
 db.init()
 with db.conn() as c:
@@ -38,10 +49,11 @@ for r in rows: by_source.setdefault(r["source"], []).append(r)
 
 for src, items in by_source.items():
     for i in range(0, len(items), 500):
-        chunk = [{k: x.get(k) for k in COLS} for x in items[i:i+500]]
+        chunk = [{k: schoon(k, x.get(k)) for k in COLS} for x in items[i:i+500]]
         r = requests.post(f"{URL}/rest/v1/listings?on_conflict=source,ext_id", headers={**H, "Prefer": "resolution=merge-duplicates,return=minimal"},
                           data=json.dumps(chunk), timeout=120)
-        if r.status_code >= 300: sys.exit(f"{src}: upload mislukt ({r.status_code}): {r.text[:300]}")
+        if r.status_code >= 300: print(f"{src}: upload mislukt ({r.status_code}): {r.text[:300]}"); MISLUKT.append(src); break
+    if src in MISLUKT: continue                    # niets opruimen als niet alles is aangekomen
     oldest = min(x["last_seen"] for x in items) - 1
     opruimen("listings", src, oldest)                # verkocht/verdwenen
     print(f"{src}: {len(items)} woningen gesynchroniseerd")
@@ -62,9 +74,10 @@ else:
     for r in crows: by.setdefault(r["source"], []).append(r)
     for src, items in by.items():
         for i in range(0, len(items), 500):
-            chunk = [{k: x.get(k) for k in CARCOLS} for x in items[i:i+500]]
+            chunk = [{k: schoon(k, x.get(k)) for k in CARCOLS} for x in items[i:i+500]]
             r = requests.post(f"{URL}/rest/v1/cars?on_conflict=source,ext_id", headers={**H, "Prefer": "resolution=merge-duplicates,return=minimal"}, data=json.dumps(chunk), timeout=120)
-            if r.status_code >= 300: sys.exit(f"auto's {src}: upload mislukt ({r.status_code}): {r.text[:300]}")
+            if r.status_code >= 300: print(f"auto's {src}: upload mislukt ({r.status_code}): {r.text[:300]}"); MISLUKT.append(src); break
+        if src in MISLUKT: continue
         oldest = min(x["last_seen"] for x in items) - 1
         opruimen("cars", src, oldest)
         print(f"auto's {src}: {len(items)} gesynchroniseerd")
@@ -104,3 +117,4 @@ if os.path.exists(GC):
 # ---- voorberekende cijfers voor de autopagina (totaal, merken, bronnen) verversen: dat maakt de pagina snel ----
 rs = requests.post(f"{URL}/rest/v1/rpc/refresh_car_stats", headers=H, data="{}", timeout=300)
 print("autostatistieken ververst" if rs.status_code < 300 else f"statistieken verversen mislukt ({rs.status_code}): {rs.text[:200]}")
+if MISLUKT: sys.exit("Upload mislukt voor: " + ", ".join(MISLUKT))

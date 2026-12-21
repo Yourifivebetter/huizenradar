@@ -92,12 +92,22 @@ def label_energie(x):
     return m.group(1) if m else None
 
 
+def heel(v):
+    """Een geheel getal of niets: sites leveren soms "" of "92.5" in hun gegevens."""
+    if isinstance(v, str):
+        m = re.fullmatch(r"\s*(\d+)\.(\d{1,2})\s*", v)      # decimale punt, geen duizendtalpunt
+        return int(m.group(1)) if m else getal(v)
+    return int(v) if isinstance(v, (int, float)) else None
+
+
 def woning(p, **kw):
     fotos = kw.pop("fotos", [])
     basis = dict(url=p.url, postcode=None, city=None, province=None, offer="koop", ptype=None, price=None, living_area=None, plot_area=None,
                  rooms=None, bedrooms=None, bathrooms=None, year_built=None, energy=None, features=[], description=(p.meta("description") or "")[:600],
                  image=fotos[0] if fotos else None, images=fotos, details={})
     basis.update(kw)
+    for k in ("price", "living_area", "plot_area", "rooms", "bedrooms", "bathrooms", "year_built"):
+        basis[k] = heel(basis[k])
     if basis["postcode"]:
         basis["postcode"] = re.sub(r"\s", "", basis["postcode"]).upper()
     if basis["ptype"]:
@@ -272,7 +282,8 @@ def auto(p, **kw):
                  transmission=None, power_kw=None, power_hp=None, engine_cc=None, seller_type="dealer", seller_name=None, city=None, zip=None,
                  price_label=None, images=fotos[:12], details={})
     basis.update(kw)
-    basis["price"], basis["mileage"], basis["year"] = getal(basis["price"]), getal(basis["mileage"]), getal(basis["year"])
+    for k in ("price", "mileage", "year", "month", "power_kw", "power_hp", "engine_cc"):
+        basis[k] = heel(basis[k])
     if basis["power_hp"] and not basis["power_kw"]:
         basis["power_kw"] = round(basis["power_hp"] * 0.7355)
     if basis["zip"]:
