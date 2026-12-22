@@ -37,6 +37,35 @@ def schoon(k, v):
     except (TypeError, ValueError): return None
 
 
+BLOK = 200            # rijen per verzoek; een grotere blok haalt de tijdslimiet van de database niet
+
+
+def stuur(tabel, rijen):
+    """Voegt toe of werkt bij. Bij een time-out of serverfout: even wachten en met de helft opnieuw. Geeft de laatste
+    mislukte respons terug, of None als alles is aangekomen."""
+    i, blok, pogingen = 0, BLOK, 0
+    while i < len(rijen):
+        try:
+            r = requests.post(f"{URL}/rest/v1/{tabel}?on_conflict=source,ext_id", headers={**H, "Prefer": "resolution=merge-duplicates,return=minimal"},
+                              data=json.dumps(rijen[i:i+blok]), timeout=120)
+        except requests.RequestException as ex:
+            r = ex
+        status = getattr(r, "status_code", 599)
+        if status < 300:
+            i += blok; pogingen = 0; blok = min(BLOK, blok * 2)
+            continue
+        pogingen += 1
+        if (status < 500 and status != 429) or pogingen > 6:      # een fout in de gegevens wordt niet beter van herhalen
+            return r
+        blok = max(25, blok // 2)
+        time.sleep(5 * pogingen)
+    return None
+
+
+def fout(r):
+    return f"({r.status_code}): {r.text[:300]}" if hasattr(r, "status_code") else f": {r!r}"
+
+
 ALLEEN_AUTO = os.environ.get("ALLEEN_AUTO")          # bv. "viabovag": alleen die autobron synchroniseren, huizen overslaan
 db.init()
 with db.conn() as c:
@@ -48,12 +77,8 @@ by_source = {}
 for r in rows: by_source.setdefault(r["source"], []).append(r)
 
 for src, items in by_source.items():
-    for i in range(0, len(items), 500):
-        chunk = [{k: schoon(k, x.get(k)) for k in COLS} for x in items[i:i+500]]
-        r = requests.post(f"{URL}/rest/v1/listings?on_conflict=source,ext_id", headers={**H, "Prefer": "resolution=merge-duplicates,return=minimal"},
-                          data=json.dumps(chunk), timeout=120)
-        if r.status_code >= 300: print(f"{src}: upload mislukt ({r.status_code}): {r.text[:300]}"); MISLUKT.append(src); break
-    if src in MISLUKT: continue                    # niets opruimen als niet alles is aangekomen
+    r = stuur("listings", [{k: schoon(k, x.get(k)) for k in COLS} for x in items])
+    if r is not None: print(f"{src}: upload mislukt {fout(r)}"); MISLUKT.append(src); continue     # dan ook niets opruimen
     oldest = min(x["last_seen"] for x in items) - 1
     opruimen("listings", src, oldest)                # verkocht/verdwenen
     print(f"{src}: {len(items)} woningen gesynchroniseerd")
@@ -73,11 +98,8 @@ else:
     by = {}
     for r in crows: by.setdefault(r["source"], []).append(r)
     for src, items in by.items():
-        for i in range(0, len(items), 500):
-            chunk = [{k: schoon(k, x.get(k)) for k in CARCOLS} for x in items[i:i+500]]
-            r = requests.post(f"{URL}/rest/v1/cars?on_conflict=source,ext_id", headers={**H, "Prefer": "resolution=merge-duplicates,return=minimal"}, data=json.dumps(chunk), timeout=120)
-            if r.status_code >= 300: print(f"auto's {src}: upload mislukt ({r.status_code}): {r.text[:300]}"); MISLUKT.append(src); break
-        if src in MISLUKT: continue
+        r = stuur("cars", [{k: schoon(k, x.get(k)) for k in CARCOLS} for x in items])
+        if r is not None: print(f"auto's {src}: upload mislukt {fout(r)}"); MISLUKT.append(src); continue
         oldest = min(x["last_seen"] for x in items) - 1
         opruimen("cars", src, oldest)
         print(f"auto's {src}: {len(items)} gesynchroniseerd")
