@@ -8,6 +8,8 @@ BASE = "https://www.viabovag.nl"
 FUELS = {"Elektriciteit": "Elektrisch", "Overige": "Overig", "Benzine": "Benzine", "Diesel": "Diesel", "Elektrisch": "Elektrisch", "Plug-in hybride": "Elektro/Benzine", "Hybride": "Elektro/Benzine", "Hybride benzine": "Elektro/Benzine",
          "Hybride diesel": "Elektro/Diesel", "LPG": "LPG", "CNG": "Gecomprimeerd aardgas", "Waterstof": "Waterstof"}
 
+OP = 15          # zoveel pagina's achter elkaar zonder nieuwe auto: stoppen
+
 def _get(url):
     for i in range(3):
         try: r = requests.get(url, headers=UA, timeout=(10, 30))
@@ -66,11 +68,15 @@ def fetch(name, cfg):
         start = (i - 1) * last // d + 1
         n = i * last // d - start + 1
     print(f"[{name}] {last} pagina's in totaal, deze run {n}", flush=True)
-    seen = set()
+    seen, niets_nieuws = set(), 0
     for k in range(n):
         p = (start + k - 1) % last + 1
         html = _get(f"{BASE}/auto" + (f"/pagina-{p}" if p > 1 else "")); time.sleep(cfg.get("delay", 1.2))
-        if not html: continue
-        for c in BeautifulSoup(html, "lxml").select("[data-testid=vehicle-card]"):
+        cards = BeautifulSoup(html, "lxml").select("[data-testid=vehicle-card]") if html else []
+        voor = len(seen)
+        for c in cards:
             r = _card(c, name)
             if r and r["ext_id"] not in seen: seen.add(r["ext_id"]); yield r
+        niets_nieuws = 0 if len(seen) > voor else niets_nieuws + 1
+        if niets_nieuws >= OP:          # de site geeft lege of steeds dezelfde pagina's: doorgaan heeft geen zin
+            raise RuntimeError(f"ViaBOVAG: {OP} pagina's zonder nieuwe auto's (pagina {p}, {len(cards)} kaarten, {len(seen)} gevonden)")
