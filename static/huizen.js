@@ -4,10 +4,10 @@
 const bron = bronNaam;
 // De bronnen schrijven hetzelfde type op veel manieren; hier wordt dat één nette lijst.
 const TYPES = [
-  ['Huizen', 'Eengezinswoning', /^(eengezinswoning|woonhuis|woning|dubbel woonhuis)$/], ['Huizen', 'Tussenwoning', /tussenwoning|geschakeld|schakelwoning/], ['Huizen', 'Hoekwoning', /hoekwoning|eindwoning/],
-  ['Huizen', 'Twee-onder-een-kap', /onder.*kap|half vrijstaand|helft van dubbel/], ['Huizen', 'Vrijstaande woning', /^vrijstaand/], ['Huizen', 'Bungalow', /bungalow/], ['Huizen', 'Villa of landhuis', /villa|landhuis|landgoed/],
-  ['Huizen', 'Herenhuis of grachtenpand', /herenhuis|grachtenpand/], ['Huizen', 'Woonboerderij', /boerderij/], ['Huizen', 'Woonboot', /woonboot/], ['Huizen', 'Stacaravan of chalet', /stacaravan|chalet/],
-  ['Appartementen', 'Appartement of flat', /appartement|flat|portiekwoning|tussenverdieping|studentenkamer|studio/], ['Appartementen', 'Boven- of benedenwoning', /bovenwoning|benedenwoning|benedenhuis/], ['Appartementen', 'Maisonnette', /maisonnette/], ['Appartementen', 'Penthouse', /penthouse/],
+  ['Huizen', 'Eengezinswoning', /^(eengezinswoning( en verspringend)?|woonhuis|woning|dubbel woonhuis)$/], ['Huizen', 'Tussenwoning', /tussenwoning|geschakeld|schakelwoning/], ['Huizen', 'Hoekwoning', /hoekwoning|eindwoning/],
+  ['Huizen', 'Twee-onder-een-kap', /onder.*kap|half.?vrijstaand|helft van dubbel/], ['Huizen', 'Vrijstaande woning', /^vrijstaand|en vrijstaande/], ['Huizen', 'Bungalow', /bungalow/], ['Huizen', 'Villa of landhuis', /villa|landhuis|landgoed/],
+  ['Huizen', 'Herenhuis of grachtenpand', /herenhuis|grachtenpand/], ['Huizen', 'Woonboerderij', /boerderij/], ['Huizen', 'Woonboot', /woonboot/], ['Huizen', 'Stacaravan of chalet', /stacaravan|chalet|recreatie/],
+  ['Appartementen', 'Appartement of flat', /appartement|flat|portiekwoning|tussenverdieping|studentenkamer|^kamer$|studio/], ['Appartementen', 'Boven- of benedenwoning', /bovenwoning|benedenwoning|benedenhuis/], ['Appartementen', 'Maisonnette', /maisonnette/], ['Appartementen', 'Penthouse', /penthouse/],
   ['Overig', 'Garage of parkeerplaats', /garage|parkeer/], ['Overig', 'Bouwgrond', /bouwgrond/], ['Overig', 'Bedrijfspand', /bedrijf|kantoor|winkel|horeca/], ['Overig', 'Anders', /./]];
 const soort = t => TYPES.find(x => x[2].test(String(t).toLowerCase()));
 const typeNaam = t => { const s = String(t || '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(); return !s || /^null$|maak een keuze|^overige?$/.test(s) ? '' : cap(s) };

@@ -15,7 +15,7 @@ UA = {"User-Agent": "Mozilla/5.0 (compatible; Zoekradar/1.0; persoonlijk gebruik
 MAX = int(os.environ.get("EXTRA_MAX", "1500"))
 DELAY = float(os.environ.get("EXTRA_DELAY", "0.8"))
 OPNIEUW = 7 * 86400
-VERSIE = {"broekhuis": 2, "poncenter": 2, "century": 2, "era": 2}     # ophogen na een parserverbetering: dan worden bekende advertenties opnieuw gelezen
+VERSIE = {"broekhuis": 2, "poncenter": 2, "century": 2, "era": 2, "vanderlinden": 2}     # ophogen na een parserverbetering: dan worden bekende advertenties opnieuw gelezen
 LOCK = threading.Lock()                 # sqlite: één schrijver tegelijk
 
 
@@ -216,10 +216,15 @@ def p_vanderlinden(p):
     if i is None or not m:
         return None
     plaats, vol = p.t[i - 1], html.unescape(m.group(1)).strip()
-    adres = re.sub(r"\s+%s$" % re.escape(plaats), "", vol, flags=re.I)
     kop = p.t[max(i - 4, 0):i]
-    return woning(p, address=adres, city=plaats, offer=m.group(2).replace("koop", "koop"), price=euro(p.t[i]), ptype=p.na("Type woning"),
-                  living_area=getal(p.na("Oppervlakte", "Woonoppervlakte")), plot_area=getal(p.na("Perceel")), bedrooms=getal(p.na("Slaapkamers")),
+    if any(x.upper().startswith("INGETROKKEN") for x in kop):          # van de markt gehaald
+        return None
+    adres = re.sub(r"\s+%s$" % re.escape(plaats), "", vol, flags=re.I)
+    soort = p.na("Type woning")
+    if not soort and re.search(r"\b(garagebox|box|parkeerplaats|stallingsplaats|staanplaats)\b", vol, re.I):
+        soort = "Garagebox"
+    return woning(p, address=adres, city=plaats, offer=m.group(2), price=euro(p.t[i]), ptype=soort,
+                  living_area=getal(p.na("Woon oppervlakte", "Woonoppervlakte", "Oppervlakte")), plot_area=getal(p.na("Perceel")), bedrooms=getal(p.na("Slaapkamers")), rooms=getal(p.na("Aantal kamers")),
                   bathrooms=getal(p.na("Badkamers")), year_built=getal(p.na("Bouwjaar")),
                   energy=next((x for x in kop if re.fullmatch(r"A\+{0,5}|[B-G]", x)), None),
                   fotos=p.fotos(r'"(/media_bb/thumbs/1200x800/\d+\.jpg)"', "https://www.vanderlinden.nl"),
