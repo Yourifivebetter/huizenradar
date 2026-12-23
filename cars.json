@@ -64,7 +64,8 @@
   "label": "Marktplaats",
   "delay": 3.0,
   "pages_per_make": 12,
-  "stale_days": 10,
+  "stale_days": 14,
+  "opruimen_bij_fout": true,
   "makes": [
    "Audi",
    "BMW",

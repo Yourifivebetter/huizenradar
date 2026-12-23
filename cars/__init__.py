@@ -74,9 +74,9 @@ def refresh(only=None, full=False):
         if not cfg.get("enabled", True): report[name] = "uitgeschakeld"; continue
         if full: cfg = {**cfg, "pages_per_run": 10**6}
         if os.environ.get("DEEL"): cfg = {**cfg, "deel": [int(x) for x in os.environ["DEEL"].split("/")]}
+        n, batch = 0, []
         try:
             mod = importlib.import_module(f"cars.{cfg['adapter']}")
-            n, batch = 0, []
             for r in mod.fetch(name, cfg):
                 batch.append(r); n += 1
                 if len(batch) >= 100:
@@ -88,7 +88,14 @@ def refresh(only=None, full=False):
             report[name] = f"{n} auto's"; print(f"[{name}] klaar: {n} auto's", flush=True)
         except Exception as e:
             traceback.print_exc(); report[name] = f"FOUT: {e}"; print(f"[{name}] FOUT: {e}", flush=True)
-            if not full: bewaking.meting(name, n, fout=e)
+            if not full:
+                bewaking.meting(name, n, fout=e)
+                # Marktplaats stopt elke nacht met een 403 en komt daardoor nooit aan het gewone opruimen toe. Is er wel flink
+                # wat opgehaald, dan toch wissen wat al stale_days lang niet meer gezien is.
+                if cfg.get("opruimen_bij_fout") and n >= 1000:
+                    upsert(batch)
+                    dagen = cfg.get("stale_days", 10); prune(name, time.time() - 86400 * dagen)
+                    print(f"[{name}] advertenties die {dagen} dagen niet gezien zijn, zijn wel gewist", flush=True)
     markeer_dubbel()
     markt.autos()
     STATUS.update(bezig=None)
