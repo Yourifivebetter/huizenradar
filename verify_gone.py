@@ -1,6 +1,6 @@
 """Nachtelijke controle: bestaat een advertentie die niet in de laatste lijst zat nog wel? Zo niet (verkocht/verwijderd), dan gaat ze weg.
 Verdwenen = HTTP 404/410, of een doorverwijzing naar een lijstpagina (id staat niet meer in de eind-URL). Bij twijfel of een fout blijft de advertentie staan.
-Bij 403/429 stopt de controle. Levende advertenties krijgen last_seen = nu, zodat ze niet door veroudering verdwijnen.
+Bij 403/429 stopt de controle van die site; de andere sites gaan door. Levende advertenties krijgen last_seen = nu, zodat ze niet door veroudering verdwijnen.
 Verwijderde sleutels komen in removed.json; sync_supabase.py verwijdert ze ook uit Supabase."""
 import json, os, sys, time, requests
 import db, cars, bewaking
@@ -24,18 +24,18 @@ def verdacht(weg, levend_):
 
 def run():
     db.init(); cars.init(); removed = {"listings": [], "cars": []}; stats = {}
-    now = time.time(); stop = False
+    now = time.time()
     for table, per in LIMIT.items():
         for source, lim in per.items():
-            if stop: break
             with db.conn() as c:
                 rows = [dict(r) for r in c.execute(f"SELECT source, ext_id, url FROM {table} WHERE source=? AND last_seen < ? ORDER BY last_seen ASC LIMIT ?", (source, now - OUD * 86400, lim))]
-            alive = unsure = 0; weg = []
+            alive = unsure = bekeken = 0; weg = []
             for r in rows:
                 try: resp = requests.get(r["url"], headers=UA, timeout=(10, 25), allow_redirects=True)
                 except requests.RequestException: unsure += 1; time.sleep(2); continue
                 if resp.status_code in (403, 429):
-                    print(f"[controle] {source}: HTTP {resp.status_code}, gestopt", flush=True); stop = True; break
+                    print(f"[controle] {source}: HTTP {resp.status_code}, gestopt", flush=True); break
+                bekeken += 1
                 v = levend(source, r["ext_id"], resp); time.sleep(DELAY)
                 if v is False: weg.append((r["source"], r["ext_id"]))
                 elif v:
@@ -44,14 +44,14 @@ def run():
                 else: unsure += 1
             gone = len(weg)
             if verdacht(gone, alive):          # bijna alles "weg": dan is de site veranderd, niet alles verkocht
-                bewaking.meting(source, len(rows), fout=f"controle vond {gone} van {gone + alive} verdwenen")
+                bewaking.meting(source, bekeken, fout=f"controle vond {gone} van {gone + alive} verdwenen")
                 gone = 0
             else:
                 with db.conn() as c: c.executemany(f"DELETE FROM {table} WHERE source=? AND ext_id=?", weg)
                 removed[table] += [list(x) for x in weg]
-            stats[f"{table}/{source}"] = f"{len(rows)} gecontroleerd: {alive} nog te koop, {gone} verwijderd, {unsure} onzeker"
+            stats[f"{table}/{source}"] = f"{bekeken} gecontroleerd: {alive} nog te koop, {gone} verwijderd, {unsure} onzeker"
             print(f"[controle] {source}: {stats[f'{table}/{source}']}", flush=True)
-    json.dump(removed, open(os.path.join(os.path.dirname(__file__), "removed.json"), "w"))
+            json.dump(removed, open(os.path.join(os.path.dirname(__file__), "removed.json"), "w"))      # na elke site: een afgebroken ronde houdt wat al gevonden is
     return stats
 
 if __name__ == "__main__":

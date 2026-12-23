@@ -159,6 +159,20 @@ if os.path.exists(GC):
 
 
 # ---- voorberekende cijfers voor de autopagina (totaal, merken, bronnen) verversen: dat maakt de pagina snel ----
+def stats_bij(sinds):
+    """Bij een 502/504 verbreekt de poort de verbinding, maar rekent de database vaak door: even kijken of het toch gelukt is."""
+    for _ in range(12):
+        time.sleep(20)
+        try:
+            r = requests.get(f"{URL}/rest/v1/car_stats?select=laatst:data->laatst&id=eq.1", headers=H, timeout=30)
+            if r.status_code < 300 and r.json() and (r.json()[0]["laatst"] or 0) >= sinds:
+                return True
+        except requests.RequestException:
+            pass
+    return False
+
+
 rs = requests.post(f"{URL}/rest/v1/rpc/refresh_car_stats", headers=H, data="{}", timeout=300)
-print("autostatistieken ververst" if rs.status_code < 300 else f"statistieken verversen mislukt ({rs.status_code}): {rs.text[:200]}")
+gelukt = rs.status_code < 300 or (rs.status_code in (502, 504) and crows and stats_bij(max(x["last_seen"] for x in crows) - 1))
+print("autostatistieken ververst" if gelukt else f"statistieken verversen mislukt ({rs.status_code}): {rs.text[:200]}")
 if MISLUKT: sys.exit("Upload mislukt voor: " + ", ".join(MISLUKT))
