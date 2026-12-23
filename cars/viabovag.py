@@ -9,6 +9,7 @@ FUELS = {"Elektriciteit": "Elektrisch", "Overige": "Overig", "Benzine": "Benzine
          "Hybride diesel": "Elektro/Diesel", "LPG": "LPG", "CNG": "Gecomprimeerd aardgas", "Waterstof": "Waterstof"}
 
 OP = 15          # zoveel pagina's achter elkaar zonder nieuwe auto: stoppen
+MAX_PAGINA = 4166   # de site toont niet meer dan 100.000 auto's: vanaf pagina 4167 komt steeds dezelfde pagina terug
 
 def _get(url):
     for i in range(3):
@@ -60,7 +61,7 @@ def _card(c, name):
 def fetch(name, cfg):
     first = _get(BASE + "/auto")
     if not first: return
-    last = max([int(x) for x in re.findall(r"/auto/pagina-(\d+)", first)] or [1])
+    last = min(max([int(x) for x in re.findall(r"/auto/pagina-(\d+)", first)] or [1]), MAX_PAGINA)
     n = min(cfg.get("pages_per_run", 300), last)
     start = 1 if n >= last else (int(time.time() // 86400) * n) % max(last, 1) + 1
     if cfg.get("deel"):                     # volledige ronde in stukken: deel i van d
